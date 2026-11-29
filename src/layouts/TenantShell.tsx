@@ -6,6 +6,7 @@ import {
 import { TENANT_NAV } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/AuthContext';
+import PwaInstallPrompt from '@/components/PwaInstallPrompt';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
@@ -116,6 +117,7 @@ export default function TenantShell() {
         <main className="min-h-0 flex-1 overflow-y-auto p-3 pb-24 sm:p-5 sm:pb-24 lg:p-7 lg:pb-7">
           <Outlet />
         </main>
+        <PwaInstallPrompt />
       </div>
       <nav className="glass-surface fixed inset-x-2 bottom-2 z-50 flex gap-1 overflow-x-auto rounded-2xl p-1.5 md:hidden" aria-label="Navigasi mobile">
         {TENANT_NAV.map((item) => (
