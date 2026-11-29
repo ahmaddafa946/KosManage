@@ -8,7 +8,7 @@ interface InstallPromptEvent extends Event {
 }
 
 export default function PwaInstallPrompt() {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const [promptEvent, setPromptEvent] = useState<InstallPromptEvent | null>(null);
   const [dismissed, setDismissed] = useState(false);
 
@@ -41,7 +41,7 @@ export default function PwaInstallPrompt() {
     }
   }
 
-  if (!user || !promptEvent || dismissed) return null;
+  if (!user || role !== 'tenant' || !promptEvent || dismissed) return null;
 
   return (
     <aside
@@ -49,7 +49,7 @@ export default function PwaInstallPrompt() {
       aria-label="Opsi instalasi KosManage"
     >
       <div className="min-w-0">
-        <p className="text-sm font-semibold">Akses KosManage lebih cepat</p>
+        <p className="text-sm font-semibold">Akses portal penghuni lebih cepat</p>
         <p className="text-xs text-muted-foreground">Opsional — portal tetap bisa dibuka dari browser.</p>
       </div>
       <button
