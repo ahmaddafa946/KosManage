@@ -8,6 +8,21 @@ export function mapSupabaseError(error: unknown): string {
   const code = (error as PostgrestError)?.code ?? (error as { code?: string })?.code;
 
   if (/invalid login|invalid.*credentials|email.*password.*salah/i.test(msg)) return 'Email atau password salah.';
+  if (/user already registered|already registered|email sudah terdaftar/i.test(msg)) {
+    return 'Email sudah terdaftar. Silakan masuk atau gunakan email lain.';
+  }
+  if (/email address.*invalid|unable to validate email/i.test(msg)) {
+    return 'Alamat email tidak valid atau tidak dapat digunakan.';
+  }
+  if (/email not confirmed|belum diverifikasi/i.test(msg)) {
+    return 'Email belum diverifikasi. Silakan periksa kotak masuk email Anda.';
+  }
+  if (/password should be at least|weak_password/i.test(msg)) {
+    return 'Password terlalu lemah. Gunakan minimal 6 karakter.';
+  }
+  if (/rate limit|over_email_send_rate_limit|too many requests/i.test(msg)) {
+    return 'Terlalu banyak percobaan. Silakan tunggu beberapa saat lagi.';
+  }
   if (/jwt|expired|session/i.test(msg) && /expir/i.test(msg)) return 'Sesi berakhir. Silakan login kembali.';
   if (code === '23505' || /duplicate|already exists|unique/i.test(msg)) {
     if (/room_number|rooms/i.test(msg)) return 'Nomor kamar sudah digunakan.';

@@ -13,7 +13,7 @@ export interface NavItem {
 
 // D8: owner sees 7 items (Laporan operasional vs Laporan Keuangan split).
 export const OWNER_NAV: NavItem[] = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/rooms', label: 'Kamar', icon: BedDouble, end: false },
   { to: '/tenants', label: 'Penghuni', icon: Users, end: false },
   { to: '/payments', label: 'Pembayaran', icon: Wallet, end: false },

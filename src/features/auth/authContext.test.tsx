@@ -34,7 +34,7 @@ function TestLoginButton() {
     <button
       onClick={async () => {
         await signIn('owner@kosmanage.test', 'secret');
-        navigate('/', { replace: true });
+        navigate('/dashboard', { replace: true });
       }}
     >
       Masuk
@@ -70,7 +70,7 @@ describe('AuthContext post-login redirect', () => {
           <Routes>
             <Route path="/login" element={<TestLoginButton />} />
             <Route
-              path="/"
+              path="/dashboard"
               element={
                 <RoleGuard allow={['owner']}>
                   <div>Owner Home</div>

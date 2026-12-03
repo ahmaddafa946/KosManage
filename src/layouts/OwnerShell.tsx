@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import {
   ChevronsLeft, ChevronsRight, LogOut, Building2, Bell, Settings, ChevronDown
@@ -29,10 +29,10 @@ export default function OwnerShell() {
   return (
     <div className="flex min-h-screen overflow-hidden bg-background/40 md:h-screen">
       <aside className={cn('glass-surface z-10 hidden flex-col border-r-0 transition-all md:flex', collapsed ? 'w-16' : 'w-60')}>
-        <div className="flex h-16 items-center gap-3 border-b border-white/50 px-4 dark:border-white/10">
+        <Link to="/dashboard" className="flex h-16 items-center gap-3 border-b border-white/50 px-4 dark:border-white/10">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-white/70 dark:ring-white/10"><Building2 className="h-5 w-5 text-primary" /></span>
           {!collapsed && <span className="truncate text-sm font-semibold tracking-tight">KosManage</span>}
-        </div>
+        </Link>
         <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label="Navigasi utama">
           {OWNER_NAV.map((item) => (
             <NavLink
@@ -82,11 +82,11 @@ export default function OwnerShell() {
           <div className="flex items-center gap-4">
             {/* Icons */}
             <div className="flex items-center gap-3 text-slate-500">
-              <button className="relative p-1 hover:text-slate-700 dark:hover:text-slate-300 transition-colors">
+              <button type="button" aria-label="Notifikasi" className="relative p-1 hover:text-slate-700 dark:hover:text-slate-300 transition-colors">
                 <Bell className="h-5 w-5" />
                 <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900"></span>
               </button>
-              <button className="p-1 hover:text-slate-700 dark:hover:text-slate-300 transition-colors" onClick={() => navigate('/settings')}>
+              <button type="button" aria-label="Pengaturan" className="p-1 hover:text-slate-700 dark:hover:text-slate-300 transition-colors" onClick={() => navigate('/settings')}>
                 <Settings className="h-5 w-5" />
               </button>
             </div>

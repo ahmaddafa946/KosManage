@@ -66,8 +66,10 @@ Sidebar dapat di-collapse. Icon: Lucide React.
 
 | Route | Halaman | Konten utama |
 |-------|---------|--------------|
+| `/` | Public Landing Page | Hero, pratinjau UI dashboard, fitur utama, cara kerja, CTA `/login` & `/register` |
 | `/login` | Login | Email, password, submit |
-| `/` | Dashboard | KPI, recent, upcoming, outstanding |
+| `/register` | Registrasi Owner | Nama lengkap, email, password, konfirmasi password |
+| `/dashboard` | Dashboard Owner | KPI, recent, upcoming, outstanding |
 | `/rooms` | Daftar kamar | Table/list + filter + CTA Tambah |
 | `/rooms/new` atau modal | Form kamar | |
 | `/rooms/:id` | Detail kamar | + penghuni aktif |
