@@ -23,15 +23,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function loadProfile(uid: string | undefined) {
-      if (!uid) {
-        setProfile(null);
-        return;
-      }
-      const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
-      setProfile((data as Profile | null) ?? null);
+  async function loadProfile(uid: string | undefined) {
+    if (!uid) {
+      setProfile(null);
+      return;
     }
+    const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
+    setProfile((data as Profile | null) ?? null);
+  }
+
+  useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
       setUser(data.session?.user ?? null);
@@ -44,6 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(null);
         setLoading(false);
       } else {
+        setLoading(true);
         void loadProfile(s.user.id).finally(() => setLoading(false));
       }
     });
@@ -62,8 +64,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signIn(email: string, password: string) {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
+    const signedUser = data.user ?? data.session?.user ?? null;
+    setSession(data.session);
+    setUser(signedUser);
+    await loadProfile(signedUser?.id);
   }
 
   async function signOut() {
