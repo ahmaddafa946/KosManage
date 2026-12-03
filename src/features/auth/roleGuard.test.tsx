@@ -73,13 +73,13 @@ describe('RoleGuard matrix', () => {
 });
 
 describe('nav separation (D8)', () => {
-  it('owner nav has 7 items incl. Laporan + Laporan Keuangan', () => {
+  it('owner nav has 6 items incl. Laporan + Laporan Keuangan', () => {
     const labels = OWNER_NAV.map((i) => i.label);
-    expect(labels).toEqual(['Dashboard', 'Kamar', 'Penghuni', 'Pembayaran', 'Laporan', 'Laporan Keuangan', 'Pengaturan']);
+    expect(labels).toEqual(['Dashboard', 'Kamar', 'Penghuni', 'Pembayaran', 'Laporan', 'Laporan Keuangan']);
   });
-  it('tenant nav has 6 items, no owner-only entries', () => {
+  it('tenant nav has 5 items, no owner-only entries', () => {
     const labels = TENANT_NAV.map((i) => i.label);
-    expect(labels).toEqual(['Dashboard', 'Kamar Saya', 'Pembayaran', 'Laporan Saya', 'Riwayat', 'Profil']);
+    expect(labels).toEqual(['Dashboard', 'Kamar Saya', 'Pembayaran', 'Laporan Saya', 'Riwayat']);
     expect(labels).not.toContain('Penghuni');
     expect(labels).not.toContain('Laporan Keuangan');
   });
