@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import TenantsPage from './TenantsPage';
 
 const mocks = vi.hoisted(() => ({
@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   getTenantConsentsByProperty: vi.fn(),
   getAvailableRooms: vi.fn(),
   getRooms: vi.fn(),
+  getWhatsAppDemoStatus: vi.fn(),
+  sendWhatsAppDemoMessage: vi.fn(),
 }));
 
 vi.mock('@/hooks/useProperty', () => ({
@@ -19,6 +21,8 @@ vi.mock('@/hooks/useProperty', () => ({
 vi.mock('@/services/tenants', () => ({
   getTenants: mocks.getTenants,
   getTenantConsentsByProperty: mocks.getTenantConsentsByProperty,
+  getWhatsAppDemoStatus: mocks.getWhatsAppDemoStatus,
+  sendWhatsAppDemoMessage: mocks.sendWhatsAppDemoMessage,
   createTenant: vi.fn(),
   updateTenant: vi.fn(),
   deactivateTenant: vi.fn(),
@@ -91,6 +95,12 @@ describe('TenantsPage — Owner WhatsApp consent visibility', () => {
         opted_out_at: '2026-12-03T11:00:00Z',
       },
     });
+    mocks.getWhatsAppDemoStatus.mockResolvedValue({ demoMode: false });
+    mocks.sendWhatsAppDemoMessage.mockResolvedValue({
+      status: 'sent',
+      wamid: 'wamid.demo.123',
+      recipient: '628999800177',
+    });
   });
 
   it('menampilkan badge status persetujuan WhatsApp (Disetujui, Dicabut, Belum Setuju) untuk setiap penghuni', async () => {
@@ -100,5 +110,18 @@ describe('TenantsPage — Owner WhatsApp consent visibility', () => {
     expect(screen.getByText('Disetujui')).toBeInTheDocument();
     expect(screen.getByText('Dicabut')).toBeInTheDocument();
     expect(screen.getByText('Belum Setuju')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Kirim Pesan WhatsApp Demo/i })).not.toBeInTheDocument();
+  });
+
+  it('menampilkan tombol Kirim Pesan WhatsApp Demo saat demoMode aktif dan menampilkan status diterima Meta (sent)', async () => {
+    mocks.getWhatsAppDemoStatus.mockResolvedValue({ demoMode: true });
+    render(<TenantsPage />);
+
+    const demoBtn = await screen.findByRole('button', { name: /Kirim Pesan WhatsApp Demo/i });
+    fireEvent.click(demoBtn);
+
+    await waitFor(() => expect(mocks.sendWhatsAppDemoMessage).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/Diterima Meta \(sent\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/wamid\.demo\.123/)).toBeInTheDocument();
   });
 });

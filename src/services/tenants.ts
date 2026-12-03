@@ -82,3 +82,38 @@ export async function getTenantConsentsByProperty(
   }
   return map;
 }
+
+export interface WhatsAppDemoStatus {
+  demoMode: boolean;
+  providerMode?: string;
+  credentialsReady?: boolean;
+}
+
+export interface WhatsAppDemoSendResult {
+  status: 'sent';
+  wamid: string;
+  recipient: string;
+  template?: string;
+}
+
+export async function getWhatsAppDemoStatus(): Promise<WhatsAppDemoStatus> {
+  const { data, error } = await supabase.functions.invoke('whatsapp-demo-send', {
+    body: { action: 'status' },
+  });
+  if (error || !data) return { demoMode: false };
+  return data as WhatsAppDemoStatus;
+}
+
+export async function sendWhatsAppDemoMessage(): Promise<WhatsAppDemoSendResult> {
+  const { data, error } = await supabase.functions.invoke('whatsapp-demo-send', {
+    body: { action: 'send' },
+  });
+  if (error) {
+    throw new Error(error.message || 'Gagal mengirim pesan WhatsApp demo.');
+  }
+  const payload = data as (WhatsAppDemoSendResult & { error?: string }) | null;
+  if (!payload || payload.error || !payload.wamid) {
+    throw new Error(payload?.error || 'Respons pengiriman WhatsApp demo tidak valid.');
+  }
+  return payload;
+}
