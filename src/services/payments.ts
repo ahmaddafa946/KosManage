@@ -9,6 +9,44 @@ export interface PaymentFilters {
   tenantId?: string;
 }
 
+export interface TenantPaymentTransaction {
+  id: string;
+  payment_id: string;
+  tenant_id: string;
+  order_id: string;
+  payment_method: 'qris' | 'bank_transfer' | 'cash';
+  payment_provider: string;
+  gross_amount: number;
+  status: string;
+  qr_string: string | null;
+  qr_url: string | null;
+  va_number: string | null;
+  bank: string | null;
+  gateway_reference: string | null;
+  expires_at: string | null;
+  paid_at: string | null;
+  created_at: string;
+}
+
+export interface CreateTenantPaymentInput {
+  invoiceId: string;
+  paymentMethod: 'qris' | 'bank_transfer';
+  bank?: 'bca' | 'bni' | 'bri' | 'permata' | 'mandiri';
+}
+
+export interface CreateTenantPaymentResult {
+  transaction_id: string;
+  order_id: string;
+  payment_method: 'qris' | 'bank_transfer';
+  gross_amount: number;
+  status: string;
+  qr_string: string | null;
+  qr_url: string | null;
+  va_number: string | null;
+  bank: string | null;
+  expires_at: string | null;
+}
+
 export async function getPayments(propertyId: string, f: PaymentFilters = {}): Promise<Payment[]> {
   let q = supabase
     .from('payments')
@@ -64,11 +102,7 @@ export async function deletePayment(id: string): Promise<void> {
   if (error) throw error;
 }
 
-// ---------------------------------------------------------------------------
-// Tenant bills + SIMULASI flow. Tenant never writes payments directly:
-// completion goes through the start_simulated_payment RPC (no amount input).
-// ---------------------------------------------------------------------------
-
+/** Tenant can only read invoices allowed by the database's tenant-scoped RLS policy. */
 export async function getMyBills(): Promise<Payment[]> {
   const { data, error } = await supabase
     .from('payments')
@@ -78,20 +112,108 @@ export async function getMyBills(): Promise<Payment[]> {
   return data as unknown as Payment[];
 }
 
-export async function startSimulatedPayment(paymentId: string, method: PaymentMethod): Promise<Payment> {
-  const { data, error } = await supabase.rpc('start_simulated_payment', {
-    p_payment_id: paymentId,
-    p_payment_method: method,
-  });
-  if (error) throw new Error(mapPaymentError(error.message));
-  return data as Payment;
+/** Tenant can only read payment attempts allowed by payment_transactions RLS. */
+export async function getMyPaymentTransactions(): Promise<TenantPaymentTransaction[]> {
+  const { data, error } = await supabase
+    .from('payment_transactions')
+    .select('id,payment_id,tenant_id,order_id,payment_method,payment_provider,gross_amount,status,qr_string,qr_url,va_number,bank,gateway_reference,expires_at,paid_at,created_at')
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return (data ?? []) as TenantPaymentTransaction[];
 }
 
-function mapPaymentError(message: string): string {
-  const m = message.toLowerCase();
-  if (m.includes('not authenticated')) return 'Anda harus masuk terlebih dahulu.';
-  if (m.includes('invalid payment method')) return 'Metode pembayaran tidak valid.';
-  if (m.includes('payment not found')) return 'Tagihan tidak ditemukan.';
-  if (m.includes('access denied')) return 'Akses ditolak. Tagihan ini bukan milik Anda.';
-  return 'Pembayaran simulasi gagal. Coba lagi.';
+/**
+ * Create a payment intent through the server-side gateway.
+ * Never send a price or amount: the Edge Function reads the authoritative invoice.
+ */
+export async function createTenantPayment(
+  input: CreateTenantPaymentInput,
+): Promise<CreateTenantPaymentResult> {
+  const body: Record<string, string> = {
+    invoice_id: input.invoiceId,
+    payment_method: input.paymentMethod,
+  };
+  if (input.paymentMethod === 'bank_transfer') {
+    if (!input.bank) throw new Error('Pilih bank untuk pembayaran transfer.');
+    body.bank = input.bank;
+  }
+
+  const { data, error } = await supabase.functions.invoke('create-payment', { body });
+  if (error) throw new Error(await extractFunctionError(error));
+  if (!data || typeof data !== 'object') {
+    throw new Error('Respons payment gateway tidak valid.');
+  }
+
+  const payload = data as Record<string, unknown>;
+  if (
+    typeof payload.transaction_id !== 'string' ||
+    typeof payload.order_id !== 'string' ||
+    typeof payload.status !== 'string' ||
+    typeof payload.gross_amount !== 'number'
+  ) {
+    throw new Error('Detail transaksi dari payment gateway tidak lengkap.');
+  }
+
+  return {
+    transaction_id: payload.transaction_id,
+    order_id: payload.order_id,
+    payment_method: input.paymentMethod,
+    gross_amount: payload.gross_amount,
+    status: payload.status,
+    qr_string: typeof payload.qr_string === 'string' ? payload.qr_string : null,
+    qr_url: typeof payload.qr_url === 'string' ? payload.qr_url : null,
+    va_number: typeof payload.va_number === 'string' ? payload.va_number : null,
+    bank: typeof payload.bank === 'string' ? payload.bank : null,
+    expires_at: typeof payload.expires_at === 'string' ? payload.expires_at : null,
+  };
+}
+
+/** Refresh an order with the gateway; only server-verified state changes can settle an invoice. */
+export async function syncTenantPaymentStatus(orderId: string): Promise<{ mapped_status: string; changed: boolean }> {
+  const { data, error } = await supabase.functions.invoke('payment-status', {
+    body: { order_id: orderId },
+  });
+  if (error) throw new Error(await extractFunctionError(error));
+  if (!data || typeof data !== 'object' || typeof (data as Record<string, unknown>).mapped_status !== 'string') {
+    throw new Error('Respons status pembayaran tidak valid.');
+  }
+  const payload = data as Record<string, unknown>;
+  return {
+    mapped_status: payload.mapped_status as string,
+    changed: payload.changed === true,
+  };
+}
+
+async function extractFunctionError(error: { message: string; context?: unknown }): Promise<string> {
+  const ctx = error.context as { clone?: () => { json?: () => Promise<unknown> }; json?: () => Promise<unknown> } | undefined;
+  if (ctx) {
+    try {
+      const reader = typeof ctx.clone === 'function' ? ctx.clone() : ctx;
+      if (typeof reader.json === 'function') {
+        const body = (await reader.json()) as { code?: string; error?: string } | null;
+        const combined = [body?.code, body?.error].filter(Boolean).join(' ');
+        if (combined) return mapTenantPaymentError(combined);
+      }
+    } catch {
+      // Fall back to error.message
+    }
+  }
+  return mapTenantPaymentError(error.message);
+}
+
+function mapTenantPaymentError(message: string): string {
+  const normalized = message.toLowerCase();
+  if (normalized.includes('active_transaction_exists')) {
+    return 'Masih ada transaksi aktif untuk tagihan ini. Periksa status transaksi sebelumnya.';
+  }
+  if (normalized.includes('not configured') || normalized.includes('gateway_config_error')) {
+    return 'Pembayaran online belum dikonfigurasi di server. Hubungi pemilik kos.';
+  }
+  if (normalized.includes('forbidden') || normalized.includes('access denied')) {
+    return 'Tagihan ini bukan milik akun Anda.';
+  }
+  if (normalized.includes('already paid')) return 'Tagihan ini sudah lunas.';
+  if (normalized.includes('invoice not found')) return 'Tagihan tidak ditemukan.';
+  return message || 'Pembayaran gagal diproses. Coba lagi.';
 }

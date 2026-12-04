@@ -87,7 +87,11 @@ export async function getRevenueReport(propertyId: string, months: string[]): Pr
     const rows = (data as { billing_period: string; amount_due: number; amount_paid: number }[]).filter((r) => r.billing_period === period);
     const due = rows.reduce((a, r) => a + Number(r.amount_due), 0);
     const paid = rows.reduce((a, r) => a + Number(r.amount_paid), 0);
-    return { period, due, paid, outstanding: Math.max(0, due - paid) };
+    const outstanding = rows.reduce(
+      (a, r) => a + Math.max(0, Number(r.amount_due) - Number(r.amount_paid)),
+      0,
+    );
+    return { period, due, paid, outstanding };
   });
 }
 

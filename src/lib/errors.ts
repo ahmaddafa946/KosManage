@@ -8,6 +8,11 @@ export function mapSupabaseError(error: unknown): string {
   const code = (error as PostgrestError)?.code ?? (error as { code?: string })?.code;
 
   if (/invalid login|invalid.*credentials|email.*password.*salah/i.test(msg)) return 'Email atau password salah.';
+  if (/PROPERTY_ACCESS_DENIED|AUTHENTICATION_REQUIRED/i.test(msg)) {
+    return 'Anda tidak memiliki akses ke properti ini.';
+  }
+  if (/INVALID_BILLING_PERIOD/i.test(msg)) return 'Format periode tagihan tidak valid.';
+  if (/INVALID_DUE_DATE/i.test(msg)) return 'Tanggal jatuh tempo harus berada di dalam bulan tagihan yang dipilih.';
   if (/user already registered|already registered|email sudah terdaftar/i.test(msg)) {
     return 'Email sudah terdaftar. Silakan masuk atau gunakan email lain.';
   }
