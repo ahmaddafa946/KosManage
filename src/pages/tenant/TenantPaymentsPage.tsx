@@ -1,68 +1,134 @@
 import { useEffect, useState } from 'react';
-import { getMyBills, startSimulatedPayment } from '@/services/payments';
-import { tenantPaymentMethodSchema } from '@/schemas/payment';
+import { CheckCircle2, Clock3, Copy, CreditCard, RefreshCw } from 'lucide-react';
+import {
+  createTenantPayment,
+  getMyBills,
+  getMyPaymentTransactions,
+  syncTenantPaymentStatus,
+  type TenantPaymentTransaction,
+} from '@/services/payments';
 import { formatRupiah, formatDate } from '@/lib/utils';
-import type { Payment, PaymentMethod } from '@/types/database';
+import type { Payment } from '@/types/database';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PaymentStatusBadge } from '@/components/StatusBadge';
 import { Skeleton } from '@/components/ui/skeleton';
 
-const METHODS: { value: PaymentMethod; label: string }[] = [
-  { value: 'cash', label: 'Cash' },
-  { value: 'transfer', label: 'Transfer' },
-  { value: 'ewallet', label: 'E-Wallet' },
-  { value: 'qris', label: 'QRIS' },
+type OnlineMethod = 'qris' | 'bank_transfer';
+type BankCode = 'bca' | 'bni' | 'bri' | 'permata' | 'mandiri';
+
+const BANKS: { value: BankCode; label: string }[] = [
+  { value: 'bca', label: 'BCA' },
+  { value: 'bni', label: 'BNI' },
+  { value: 'bri', label: 'BRI' },
+  { value: 'permata', label: 'Permata' },
+  { value: 'mandiri', label: 'Mandiri' },
 ];
+
+const ACTIVE_TRANSACTION_STATUSES = new Set(['created', 'pending', 'waiting_confirmation']);
+
+function activeTransactionFor(
+  bill: Payment,
+  transactions: TenantPaymentTransaction[],
+): TenantPaymentTransaction | undefined {
+  return transactions.find(
+    (transaction) =>
+      transaction.payment_id === bill.id &&
+      ACTIVE_TRANSACTION_STATUSES.has(transaction.status),
+  );
+}
+
+function expirationLabel(value: string | null): string {
+  if (!value) return 'Tidak tersedia';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? 'Tidak tersedia'
+    : date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+}
 
 export default function TenantPaymentsPage() {
   const [bills, setBills] = useState<Payment[]>([]);
+  const [transactions, setTransactions] = useState<TenantPaymentTransaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [method, setMethod] = useState<Record<string, PaymentMethod>>({});
-  const [confirm, setConfirm] = useState<Payment | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [simError, setSimError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [method, setMethod] = useState<Record<string, OnlineMethod>>({});
+  const [bank, setBank] = useState<Record<string, BankCode>>({});
+  const [busyBillId, setBusyBillId] = useState<string | null>(null);
+  const [checkingOrderId, setCheckingOrderId] = useState<string | null>(null);
 
-  async function load() {
-    setLoading(true);
+  async function load(showLoader = true) {
+    if (showLoader) setLoading(true);
     try {
-      setBills(await getMyBills());
+      const [nextBills, nextTransactions] = await Promise.all([
+        getMyBills(),
+        getMyPaymentTransactions(),
+      ]);
+      setBills(nextBills);
+      setTransactions(nextTransactions);
       setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Gagal memuat tagihan.');
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Gagal memuat tagihan.');
     } finally {
-      setLoading(false);
+      if (showLoader) setLoading(false);
     }
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    void load();
+  }, []);
 
-  const unpaid = bills.filter((b) => b.status !== 'paid');
-  const history = bills.filter((b) => b.status === 'paid');
+  const unpaid = bills.filter((bill) => bill.status !== 'paid');
+  const history = bills.filter((bill) => bill.status === 'paid');
 
-  function openConfirm(bill: Payment) {
-    const parsed = tenantPaymentMethodSchema.safeParse({ payment_method: method[bill.id] ?? 'qris' });
-    if (!parsed.success) { setSimError('Pilih metode pembayaran yang valid.'); return; }
-    setSimError(null);
-    setConfirm(bill);
+  async function handleCreatePayment(bill: Payment) {
+    const selectedMethod = method[bill.id] ?? 'qris';
+    const selectedBank = bank[bill.id] ?? 'bca';
+    setBusyBillId(bill.id);
+    setNotice(null);
+    setError(null);
+
+    try {
+      await createTenantPayment({
+        invoiceId: bill.id,
+        paymentMethod: selectedMethod,
+        ...(selectedMethod === 'bank_transfer' ? { bank: selectedBank } : {}),
+      });
+      setNotice('Transaksi pembayaran berhasil dibuat. Ikuti instruksi pembayaran di bawah tagihan.');
+      await load(false);
+    } catch (paymentError) {
+      setError(paymentError instanceof Error ? paymentError.message : 'Pembayaran gagal dibuat.');
+    } finally {
+      setBusyBillId(null);
+    }
   }
 
-  async function handleSimulate() {
-    if (!confirm) return;
-    const m = method[confirm.id] ?? 'qris';
-    setBusy(true);
-    setSimError(null);
+  async function handleCheckStatus(transaction: TenantPaymentTransaction) {
+    setCheckingOrderId(transaction.order_id);
+    setNotice(null);
+    setError(null);
     try {
-      const updated = await startSimulatedPayment(confirm.id, m);
-      setBills((prev) => prev.map((b) => (b.id === updated.id ? { ...b, ...updated } : b)));
-      setConfirm(null);
-    } catch (e) {
-      setSimError(e instanceof Error ? e.message : 'Pembayaran simulasi gagal.');
+      const result = await syncTenantPaymentStatus(transaction.order_id);
+      setNotice(
+        result.changed
+          ? 'Status pembayaran berhasil diperbarui dari penyedia pembayaran.'
+          : 'Status transaksi sudah diperiksa. Belum ada perubahan status.',
+      );
+      await load(false);
+    } catch (statusError) {
+      setError(statusError instanceof Error ? statusError.message : 'Gagal memeriksa status pembayaran.');
     } finally {
-      setBusy(false);
+      setCheckingOrderId(null);
+    }
+  }
+
+  async function handleCopy(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setNotice('Nomor pembayaran berhasil disalin.');
+    } catch {
+      setError('Tidak dapat menyalin otomatis. Silakan salin nomor secara manual.');
     }
   }
 
@@ -76,100 +142,215 @@ export default function TenantPaymentsPage() {
     );
   }
 
-  if (error) {
-    return (
-      <div className="space-y-3">
-        <h1 className="text-xl font-semibold">Pembayaran Saya</h1>
-        <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
-        <Button variant="outline" onClick={() => void load()}>Coba lagi</Button>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold">Pembayaran Saya</h1>
+      <div>
+        <h1 className="text-xl font-semibold">Pembayaran Saya</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Lihat tagihan sewa dan lakukan pembayaran melalui QRIS atau transfer bank.
+        </p>
+      </div>
+
+      {error && (
+        <div role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div role="status" className="rounded-md bg-primary/10 px-3 py-2 text-sm text-primary">
+          {notice}
+        </div>
+      )}
 
       <section aria-label="Tagihan aktif" className="space-y-3">
         <h2 className="text-base font-medium">Tagihan Aktif ({unpaid.length})</h2>
         {unpaid.length === 0 && (
-          <Card><CardContent className="py-6 text-center text-sm text-muted-foreground">Tidak ada tagihan aktif. Semua lunas.</CardContent></Card>
-        )}
-        {unpaid.map((b) => (
-          <Card key={b.id}>
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between text-sm">
-                <span>Periode {b.billing_period} · Jatuh tempo {formatDate(b.due_date)}</span>
-                <PaymentStatusBadge status={b.status} />
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Tagihan</span>
-                <span className="font-semibold">{formatRupiah(Number(b.amount_due))}</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Dibayar</span>
-                <span>{formatRupiah(Number(b.amount_paid))}</span>
-              </div>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <Select value={method[b.id] ?? 'qris'} onValueChange={(v) => setMethod((m) => ({ ...m, [b.id]: v as PaymentMethod }))}>
-                  <SelectTrigger aria-label="Metode pembayaran"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {METHODS.map((m) => (<SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>))}
-                  </SelectContent>
-                </Select>
-                <Button onClick={() => openConfirm(b)}>Bayar (Simulasi)</Button>
-              </div>
+          <Card>
+            <CardContent className="py-6 text-center text-sm text-muted-foreground">
+              Tidak ada tagihan aktif. Semua tagihan sudah lunas.
             </CardContent>
           </Card>
-        ))}
+        )}
+        {unpaid.map((bill) => {
+          const outstanding = Math.max(0, Number(bill.amount_due) - Number(bill.amount_paid));
+          const activeTransaction = activeTransactionFor(bill, transactions);
+          const selectedMethod = method[bill.id] ?? 'qris';
+          const selectedBank = bank[bill.id] ?? 'bca';
+
+          return (
+            <Card key={bill.id}>
+              <CardHeader>
+                <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span>Periode {bill.billing_period} · Jatuh tempo {formatDate(bill.due_date)}</span>
+                  <PaymentStatusBadge status={bill.status} />
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Total tagihan</span>
+                  <span className="font-semibold">{formatRupiah(Number(bill.amount_due))}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Sudah dibayar</span>
+                  <span>{formatRupiah(Number(bill.amount_paid))}</span>
+                </div>
+                <div className="flex justify-between border-t pt-3 text-sm">
+                  <span className="font-medium">Sisa pembayaran</span>
+                  <span className="font-bold">{formatRupiah(outstanding)}</span>
+                </div>
+
+                {activeTransaction ? (
+                  <div className="space-y-3 rounded-xl border bg-muted/30 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold">Instruksi pembayaran</p>
+                      <span className="rounded-full bg-amber-500/10 px-2 py-1 text-xs text-amber-700 dark:text-amber-300">
+                        Menunggu pembayaran
+                      </span>
+                    </div>
+                    <p className="break-all text-xs text-muted-foreground">ID transaksi: {activeTransaction.order_id}</p>
+
+                    {activeTransaction.payment_method === 'qris' && (
+                      <div className="space-y-2">
+                        {activeTransaction.qr_url ? (
+                          <img
+                            src={activeTransaction.qr_url}
+                            alt="Kode QRIS pembayaran"
+                            className="mx-auto max-h-64 rounded-lg border bg-white p-2"
+                          />
+                        ) : (
+                          <p className="break-all rounded-md bg-background p-3 font-mono text-xs">
+                            {activeTransaction.qr_string ?? 'Kode QR belum tersedia.'}
+                          </p>
+                        )}
+                        {activeTransaction.qr_string && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="w-full"
+                            onClick={() => void handleCopy(activeTransaction.qr_string!)}
+                          >
+                            <Copy /> Salin kode pembayaran
+                          </Button>
+                        )}
+                      </div>
+                    )}
+
+                    {activeTransaction.payment_method === 'bank_transfer' && (
+                      <div className="space-y-2 text-sm">
+                        <p>Bank: <strong>{(activeTransaction.bank ?? '-').toUpperCase()}</strong></p>
+                        <div className="flex items-center justify-between gap-2 rounded-md bg-background p-3">
+                          <div className="min-w-0">
+                            <p className="text-xs text-muted-foreground">Nomor Virtual Account</p>
+                            <p className="break-all font-mono font-semibold">{activeTransaction.va_number ?? 'Belum tersedia'}</p>
+                          </div>
+                          {activeTransaction.va_number && (
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              aria-label="Salin nomor virtual account"
+                              onClick={() => void handleCopy(activeTransaction.va_number!)}
+                            >
+                              <Copy />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <Clock3 className="h-3.5 w-3.5" />
+                      <span>Batas pembayaran: {expirationLabel(activeTransaction.expires_at)}</span>
+                    </div>
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => void handleCheckStatus(activeTransaction)}
+                      disabled={checkingOrderId === activeTransaction.order_id}
+                    >
+                      <RefreshCw className={checkingOrderId === activeTransaction.order_id ? 'animate-spin' : ''} />
+                      {checkingOrderId === activeTransaction.order_id ? 'Memeriksa...' : 'Periksa Status'}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <Select
+                      value={selectedMethod}
+                      onValueChange={(value) => setMethod((current) => ({
+                        ...current,
+                        [bill.id]: value as OnlineMethod,
+                      }))}
+                    >
+                      <SelectTrigger aria-label="Metode pembayaran">
+                        <SelectValue placeholder="Pilih metode pembayaran" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="qris">QRIS</SelectItem>
+                        <SelectItem value="bank_transfer">Transfer Bank</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {selectedMethod === 'bank_transfer' && (
+                      <Select
+                        value={selectedBank}
+                        onValueChange={(value) => setBank((current) => ({
+                          ...current,
+                          [bill.id]: value as BankCode,
+                        }))}
+                      >
+                        <SelectTrigger aria-label="Pilih bank">
+                          <SelectValue placeholder="Pilih bank" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {BANKS.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                    <Button
+                      className="w-full"
+                      onClick={() => void handleCreatePayment(bill)}
+                      disabled={busyBillId === bill.id || outstanding <= 0}
+                    >
+                      <CreditCard />
+                      {busyBillId === bill.id ? 'Membuat transaksi...' : 'Buat Pembayaran'}
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          );
+        })}
       </section>
 
       <section aria-label="Riwayat pembayaran" className="space-y-3">
-        <h2 className="text-base font-medium">Riwayat ({history.length})</h2>
+        <h2 className="text-base font-medium">Riwayat Pembayaran ({history.length})</h2>
         {history.length === 0 && (
-          <Card><CardContent className="py-6 text-center text-sm text-muted-foreground">Belum ada riwayat pembayaran.</CardContent></Card>
+          <Card>
+            <CardContent className="py-6 text-center text-sm text-muted-foreground">
+              Belum ada riwayat pembayaran lunas.
+            </CardContent>
+          </Card>
         )}
-        {history.map((b) => (
-          <Card key={b.id}>
-            <CardContent className="space-y-1 py-4 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="font-medium">Periode {b.billing_period}</span>
-                <PaymentStatusBadge status={b.status} />
+        {history.map((bill) => (
+          <Card key={bill.id}>
+            <CardContent className="space-y-2 py-4 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium">Periode {bill.billing_period}</span>
+                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-4 w-4" /> Lunas
+                </span>
               </div>
               <div className="flex justify-between text-muted-foreground">
-                <span>{formatRupiah(Number(b.amount_due))} · {b.payment_method?.toUpperCase() ?? '-'}</span>
-                <span>{b.payment_date ? formatDate(b.payment_date) : '-'}</span>
+                <span>{formatRupiah(Number(bill.amount_due))} · {bill.payment_method?.toUpperCase() ?? '-'}</span>
+                <span>{bill.payment_date ? formatDate(bill.payment_date) : '-'}</span>
               </div>
-              {b.payment_reference && (<p className="text-xs text-muted-foreground">Ref: {b.payment_reference}</p>)}
+              {bill.payment_reference && (
+                <p className="break-all text-xs text-muted-foreground">Referensi: {bill.payment_reference}</p>
+              )}
             </CardContent>
           </Card>
         ))}
       </section>
-
-      <Dialog open={!!confirm} onOpenChange={(o) => { if (!o) setConfirm(null); }}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Pembayaran SIMULASI</DialogTitle></DialogHeader>
-          <div className="space-y-2 text-sm">
-            <p className="rounded-md bg-amber-500/10 px-3 py-2 font-medium text-amber-700">
-              SIMULASI — ini bukan transaksi gateway sungguhan dan tidak diproses oleh penyedia pembayaran mana pun.
-            </p>
-            {confirm && (
-              <p>
-                Lunasi tagihan periode <strong>{confirm.billing_period}</strong> sebesar{' '}
-                <strong>{formatRupiah(Number(confirm.amount_due))}</strong> via{' '}
-                <strong>{(method[confirm.id] ?? 'qris').toUpperCase()}</strong>?
-              </p>
-            )}
-            {simError && <p role="alert" className="text-destructive">{simError}</p>}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirm(null)} disabled={busy}>Batal</Button>
-            <Button onClick={() => void handleSimulate()} disabled={busy}>{busy ? 'Memproses...' : 'Ya, Lunasi (Simulasi)'}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
