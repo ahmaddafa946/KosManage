@@ -1,6 +1,9 @@
 name: Verify KosManage Staging PR
 
 on:
+  push:
+    branches:
+      - feat/monthly-billing-tenant-gateway-finance
   pull_request:
     branches:
       - staging
