@@ -140,7 +140,7 @@ export async function createTenantPayment(
   }
 
   const { data, error } = await supabase.functions.invoke('create-payment', { body });
-  if (error) throw new Error(mapTenantPaymentError(error.message));
+  if (error) throw new Error(await extractFunctionError(error));
   if (!data || typeof data !== 'object') {
     throw new Error('Respons payment gateway tidak valid.');
   }
@@ -174,7 +174,7 @@ export async function syncTenantPaymentStatus(orderId: string): Promise<{ mapped
   const { data, error } = await supabase.functions.invoke('payment-status', {
     body: { order_id: orderId },
   });
-  if (error) throw new Error(mapTenantPaymentError(error.message));
+  if (error) throw new Error(await extractFunctionError(error));
   if (!data || typeof data !== 'object' || typeof (data as Record<string, unknown>).mapped_status !== 'string') {
     throw new Error('Respons status pembayaran tidak valid.');
   }
@@ -183,6 +183,23 @@ export async function syncTenantPaymentStatus(orderId: string): Promise<{ mapped
     mapped_status: payload.mapped_status as string,
     changed: payload.changed === true,
   };
+}
+
+async function extractFunctionError(error: { message: string; context?: unknown }): Promise<string> {
+  const ctx = error.context as { clone?: () => { json?: () => Promise<unknown> }; json?: () => Promise<unknown> } | undefined;
+  if (ctx) {
+    try {
+      const reader = typeof ctx.clone === 'function' ? ctx.clone() : ctx;
+      if (typeof reader.json === 'function') {
+        const body = (await reader.json()) as { code?: string; error?: string } | null;
+        const combined = [body?.code, body?.error].filter(Boolean).join(' ');
+        if (combined) return mapTenantPaymentError(combined);
+      }
+    } catch {
+      // Fall back to error.message
+    }
+  }
+  return mapTenantPaymentError(error.message);
 }
 
 function mapTenantPaymentError(message: string): string {

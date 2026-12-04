@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { CalendarClock, CheckCircle2 } from 'lucide-react';
 import { generatePropertyBills, type GeneratePropertyBillsResult } from '@/services/billing';
+import { mapSupabaseError } from '@/lib/errors';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,9 +22,13 @@ function currentMonth(): string {
 }
 
 function isValidDueDate(period: string, dueDate: string): boolean {
-  return /^\d{4}-(0[1-9]|1[0-2])$/.test(period) &&
-    /^\d{4}-\d{2}-\d{2}$/.test(dueDate) &&
-    dueDate.startsWith(`${period}-`);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period) || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+    return false;
+  }
+  if (!dueDate.startsWith(`${period}-`)) return false;
+  const [y, m, d] = dueDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
 export default function MonthlyBillingDialog({
@@ -62,11 +67,7 @@ export default function MonthlyBillingDialog({
       setResult(generated);
       await onGenerated();
     } catch (generationError) {
-      setError(
-        generationError instanceof Error
-          ? generationError.message
-          : 'Gagal membuat tagihan bulanan.',
-      );
+      setError(mapSupabaseError(generationError));
     } finally {
       setBusy(false);
     }

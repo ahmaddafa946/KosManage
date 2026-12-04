@@ -98,4 +98,31 @@ describe('TenantPaymentsPage', () => {
     expect(screen.getByText('KM-ORDER-1')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Periksa Status/i })).toBeInTheDocument();
   });
+
+  it('menampilkan Virtual Account untuk bank_transfer dan menyembunyikan tombol buat saat waiting_confirmation', async () => {
+    mocks.getMyPaymentTransactions.mockResolvedValue([{
+      id: 'tx-va',
+      payment_id: 'bill-1',
+      tenant_id: 'tenant-1',
+      order_id: 'KM-VA-1',
+      payment_method: 'bank_transfer',
+      gross_amount: 1500000,
+      status: 'waiting_confirmation',
+      qr_string: null,
+      qr_url: null,
+      va_number: '880012345678',
+      bank: 'bca',
+      expires_at: '2026-12-05T12:00:00.000Z',
+      created_at: '2026-12-04T10:00:00.000Z',
+    }]);
+
+    render(<TenantPaymentsPage />);
+
+    expect(await screen.findByText('880012345678')).toBeInTheDocument();
+    expect(screen.getByText('BCA')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Buat Pembayaran/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Periksa Status/i }));
+    await waitFor(() => expect(mocks.syncTenantPaymentStatus).toHaveBeenCalledWith('KM-VA-1'));
+  });
 });

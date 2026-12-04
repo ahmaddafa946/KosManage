@@ -207,7 +207,9 @@ export default function TenantPaymentsPage() {
                         Menunggu pembayaran
                       </span>
                     </div>
-                    <p className="break-all text-xs text-muted-foreground">ID transaksi: {activeTransaction.order_id}</p>
+                    <p className="break-all text-xs text-muted-foreground">
+                      ID transaksi: <span>{activeTransaction.order_id}</span>
+                    </p>
 
                     {activeTransaction.payment_method === 'qris' && (
                       <div className="space-y-2">

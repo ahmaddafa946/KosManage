@@ -65,4 +65,22 @@ describe('MonthlyBillingDialog', () => {
     );
     expect(mocks.generatePropertyBills).not.toHaveBeenCalled();
   });
+
+  it('memetakan error PROPERTY_ACCESS_DENIED menjadi pesan Bahasa Indonesia ramah', async () => {
+    mocks.generatePropertyBills.mockRejectedValueOnce(new Error('PROPERTY_ACCESS_DENIED'));
+    render(
+      <MonthlyBillingDialog
+        open
+        onOpenChange={vi.fn()}
+        propertyId="other-property"
+        onGenerated={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buat Tagihan' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Anda tidak memiliki akses ke properti ini.',
+    );
+  });
 });

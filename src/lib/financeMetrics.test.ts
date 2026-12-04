@@ -31,4 +31,19 @@ describe('financial report metrics', () => {
     expect(getBarPercentage(-10, 100)).toBe(0);
     expect(getBarPercentage(20, 0)).toBe(0);
   });
+
+  it('menghitung tagihan sebagian, belum bayar, terlambat, dan periode kosong secara akurat', () => {
+    expect(getFinancialMetrics([
+      { due: 1_500_000, paid: 1_500_000, outstanding: 0 }, // lunas
+      { due: 1_500_000, paid: 500_000, outstanding: 1_000_000 }, // sebagian
+      { due: 1_200_000, paid: 0, outstanding: 1_200_000 }, // belum bayar / terlambat
+      { due: 0, paid: 0, outstanding: 0 }, // periode tanpa transaksi
+    ])).toEqual({
+      totalDue: 4_200_000,
+      totalPaid: 2_000_000,
+      totalOutstanding: 2_200_000,
+      collectionRate: 47.6,
+      averageMonthlyReceived: 500_000,
+    });
+  });
 });
