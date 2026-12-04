@@ -1,26 +1,56 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  invoke: vi.fn(),
+  from: vi.fn(),
+  rpc: vi.fn(),
+}));
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    functions: { invoke: mocks.invoke },
+    from: mocks.from,
+    rpc: mocks.rpc,
+  },
+}));
+
 import * as svc from './payments';
 
-describe('payments tenant contract (Slice 7)', () => {
-  it('mengekspos getMyBills + startSimulatedPayment', () => {
-    expect(typeof svc.getMyBills).toBe('function');
-    expect(typeof svc.startSimulatedPayment).toBe('function');
+describe('payments tenant contract', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.invoke.mockResolvedValue({ data: { transaction_id: 'tx-1', order_id: 'KM-1' }, error: null });
   });
-  it('owner CRUD tetap ada', () => {
-    for (const fn of ['getPayments', 'getPayment', 'createPayment', 'updatePayment', 'deletePayment']) {
+
+  it('membuat payment intent hanya dengan invoice_id dan metode, bukan nominal dari client', async () => {
+    await svc.createTenantPayment({ invoiceId: 'bill-1', paymentMethod: 'qris' });
+
+    expect(mocks.invoke).toHaveBeenCalledWith('create-payment', {
+      body: { invoice_id: 'bill-1', payment_method: 'qris' },
+    });
+  });
+
+  it('mengirim nama bank hanya pada metode transfer bank', async () => {
+    await svc.createTenantPayment({
+      invoiceId: 'bill-1',
+      paymentMethod: 'bank_transfer',
+      bank: 'bca',
+    });
+
+    expect(mocks.invoke).toHaveBeenCalledWith('create-payment', {
+      body: { invoice_id: 'bill-1', payment_method: 'bank_transfer', bank: 'bca' },
+    });
+  });
+
+  it('meminta sinkronisasi status berdasarkan order_id', async () => {
+    await svc.syncTenantPaymentStatus('KM-ORDER-1');
+    expect(mocks.invoke).toHaveBeenCalledWith('payment-status', {
+      body: { order_id: 'KM-ORDER-1' },
+    });
+  });
+
+  it('owner CRUD dan tagihan tenant tetap tersedia', () => {
+    for (const fn of ['getPayments', 'getPayment', 'createPayment', 'updatePayment', 'deletePayment', 'getMyBills', 'getMyPaymentTransactions']) {
       expect(typeof (svc as Record<string, unknown>)[fn]).toBe('function');
     }
-  });
-  it('startSimulatedPayment hanya kirim id+method via RPC, bukan update amount', async () => {
-    const rpc = vi.fn(async () => ({ data: { id: 'p1', status: 'paid' }, error: null }));
-    const from = vi.fn(() => { throw new Error('tenant must not use from().update'); });
-    vi.resetModules();
-    vi.doMock('@/lib/supabase', () => ({ supabase: { rpc, from } }));
-    const { startSimulatedPayment } = await import('./payments');
-    const res = await startSimulatedPayment('p1', 'qris');
-    expect(rpc).toHaveBeenCalledWith('start_simulated_payment', { p_payment_id: 'p1', p_payment_method: 'qris' });
-    expect(from).not.toHaveBeenCalled();
-    expect((res as { status: string }).status).toBe('paid');
-    vi.doUnmock('@/lib/supabase');
   });
 });
