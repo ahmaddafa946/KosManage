@@ -55,7 +55,13 @@ describe('TenantReportsPage (Slice 11, FR-140)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Buat Laporan/ }));
     fireEvent.change(screen.getByLabelText('Judul'), { target: { value: 'Pipa bocor' } });
     fireEvent.change(screen.getByLabelText('Deskripsi'), { target: { value: 'Air terus menetes' } });
-    fireEvent.click(screen.getByRole('button', { name: /Bantu rapikan dengan AI/i }));
+    expect(screen.getByLabelText('Judul')).toHaveValue('Pipa bocor');
+    expect(screen.getByLabelText('Deskripsi')).toHaveValue('Air terus menetes');
+
+    const aiButton = screen.getByRole('button', { name: /Bantu rapikan dengan AI/i });
+    expect(aiButton).toBeEnabled();
+    fireEvent.click(aiButton);
+    await waitFor(() => expect(mocks.suggestMaintenanceReport).toHaveBeenCalledTimes(1));
 
     expect(await screen.findByText('Kebocoran pipa kamar mandi')).toBeInTheDocument();
     expect(mocks.suggestMaintenanceReport).toHaveBeenCalledWith({
