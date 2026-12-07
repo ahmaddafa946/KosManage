@@ -301,6 +301,14 @@ export default function TenantReportsPage() {
                 {aiSuggestion && (
                   <div className="space-y-2 rounded-lg bg-background p-3">
                     <p className="text-sm font-semibold">Saran AI - periksa sebelum digunakan</p>
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium text-muted-foreground">Judul yang disarankan</p>
+                      <p className="text-sm">{aiSuggestion.suggested_title}</p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium text-muted-foreground">Deskripsi yang disarankan</p>
+                      <p className="text-sm">{aiSuggestion.improved_description}</p>
+                    </div>
                     <p className="text-xs text-muted-foreground">{aiSuggestion.reason}</p>
                     <p className="text-xs">
                       Kategori: <strong>{aiSuggestion.suggested_category}</strong> · Prioritas: <strong>{aiSuggestion.suggested_priority}</strong>
