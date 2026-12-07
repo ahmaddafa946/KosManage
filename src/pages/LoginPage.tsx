@@ -31,6 +31,7 @@ export default function LoginPage() {
       await signInWithGoogle();
     } catch (err) {
       setFormError(mapSupabaseError(err));
+    } finally {
       setBusy(false);
     }
   }
