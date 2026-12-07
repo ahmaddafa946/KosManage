@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import LoginPage from './LoginPage';
 
 const mockSignIn = vi.hoisted(() => vi.fn());
+const mockSignInWithGoogle = vi.hoisted(() => vi.fn());
 const mockNavigate = vi.hoisted(() => vi.fn());
 
 vi.mock('@/features/auth/AuthContext', () => ({
@@ -12,6 +13,7 @@ vi.mock('@/features/auth/AuthContext', () => ({
     profile: null,
     loading: false,
     signIn: mockSignIn,
+    signInWithGoogle: mockSignInWithGoogle,
   }),
 }));
 
@@ -26,6 +28,18 @@ vi.mock('react-router-dom', async () => {
 describe('LoginPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('menyediakan aksi masuk dengan Google melalui AuthContext', async () => {
+    mockSignInWithGoogle.mockResolvedValueOnce(undefined);
+    render(
+      <MemoryRouter>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Lanjutkan dengan Google/i }));
+    await waitFor(() => expect(mockSignInWithGoogle).toHaveBeenCalledTimes(1));
   });
 
   it('mengisi kredensial akun demo tanpa input manual', () => {
