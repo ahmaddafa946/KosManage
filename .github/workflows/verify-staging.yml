@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - staging
+      - feat/monthly-billing-tenant-gateway-finance
   workflow_dispatch:
 
 permissions:
