@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTheme } from '@/features/theme/ThemeContext';
+import TelegramNotificationSettingsCard from '@/components/settings/TelegramNotificationSettingsCard';
 
 export default function SettingsPage() {
   const { user, signOut } = useAuth();
@@ -120,6 +121,8 @@ export default function SettingsPage() {
           </form>
         </CardContent>
       </Card>
+
+      <TelegramNotificationSettingsCard role="owner" />
 
       <Card>
         <CardHeader><CardTitle className="text-sm">Sesi</CardTitle></CardHeader>

@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import TelegramNotificationSettingsCard from '@/components/settings/TelegramNotificationSettingsCard';
 
 export default function TenantProfilePage() {
   const { user, refreshProfile, signOut } = useAuth();
@@ -205,6 +206,8 @@ export default function TenantProfilePage() {
           </form>
         </CardContent>
       </Card>
+
+      <TelegramNotificationSettingsCard role="tenant" />
 
       <Card>
         <CardHeader><CardTitle className="text-sm">Sesi</CardTitle></CardHeader>
