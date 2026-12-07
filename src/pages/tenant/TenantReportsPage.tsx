@@ -287,7 +287,11 @@ export default function TenantReportsPage() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => void handleAiAssist()}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    void handleAiAssist();
+                  }}
                   disabled={busy || aiBusy || !form.title.trim() || !form.description.trim()}
                 >
                   <Sparkles className="mr-2 h-4 w-4" />
