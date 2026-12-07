@@ -187,3 +187,46 @@ function mapStorageError(message: string): string {
   }
   return 'Unggah foto gagal. Coba lagi.';
 }
+
+
+export interface MaintenanceAiSuggestion {
+  suggested_title: string;
+  improved_description: string;
+  suggested_category: 'AC' | 'electrical' | 'plumbing' | 'furniture' | 'internet' | 'other';
+  suggested_priority: 'low' | 'medium' | 'high';
+  reason: string;
+  safety_note: string;
+}
+
+/**
+ * Requests a writing and triage suggestion from the protected Supabase Edge Function.
+ * The API key remains server-side; suggestions are never saved automatically.
+ */
+export async function suggestMaintenanceReport(input: {
+  title: string;
+  description: string;
+  category: MaintenanceReport['category'];
+  priority: MaintenanceReport['priority'];
+}): Promise<MaintenanceAiSuggestion> {
+  const { data, error } = await supabase.functions.invoke('maintenance-ai-assist', {
+    body: input,
+  });
+  if (error) throw new Error(error.message || 'Asisten AI belum dapat digunakan.');
+  if (!data || typeof data !== 'object') {
+    throw new Error('Respons asisten AI tidak valid.');
+  }
+  const suggestion = data as Partial<MaintenanceAiSuggestion>;
+  const categories = ['AC', 'electrical', 'plumbing', 'furniture', 'internet', 'other'];
+  const priorities = ['low', 'medium', 'high'];
+  if (
+    typeof suggestion.suggested_title !== 'string' ||
+    typeof suggestion.improved_description !== 'string' ||
+    !categories.includes(suggestion.suggested_category ?? '') ||
+    !priorities.includes(suggestion.suggested_priority ?? '') ||
+    typeof suggestion.reason !== 'string' ||
+    typeof suggestion.safety_note !== 'string'
+  ) {
+    throw new Error('Format saran asisten AI tidak sesuai.');
+  }
+  return suggestion as MaintenanceAiSuggestion;
+}
