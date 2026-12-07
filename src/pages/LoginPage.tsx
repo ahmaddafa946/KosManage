@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Building2, LogIn, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Building2, Chrome, LogIn, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { getHomePath, isValidRole } from '@/lib/roles';
 import { loginSchema } from '@/schemas/auth';
@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function LoginPage() {
-  const { user, profile, loading, signIn } = useAuth();
+  const { user, profile, loading, signIn, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -21,6 +21,18 @@ export default function LoginPage() {
 
   if (!loading && user && isValidRole(profile?.role)) {
     return <Navigate to={getHomePath(profile.role)} replace />;
+  }
+
+  async function handleGoogleSignIn() {
+    setFormError(null);
+    setFieldErrors({});
+    setBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setFormError(mapSupabaseError(err));
+      setBusy(false);
+    }
   }
 
   function handleUseDemoAccount() {
@@ -139,6 +151,17 @@ export default function LoginPage() {
             <Button type="submit" className="h-11 w-full rounded-xl text-[0.95rem]" disabled={busy}>
               <LogIn className="h-4 w-4" aria-hidden="true" />
               {busy ? 'Memproses...' : 'Masuk'}
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 w-full rounded-xl"
+              onClick={handleGoogleSignIn}
+              disabled={busy}
+            >
+              <Chrome className="h-4 w-4" aria-hidden="true" />
+              Lanjutkan dengan Google
             </Button>
 
             <Button
