@@ -21,6 +21,7 @@ interface AuthState {
   role: UserRole;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<UserRole>;
+  signInWithGoogle: () => Promise<void>;
   signUp: (params: SignUpParams) => Promise<SignUpResult>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -86,6 +87,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return resolveRole(loaded);
   }
 
+  async function signInWithGoogle(): Promise<void> {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        // The returned URL must be included in Supabase Auth's redirect allow list.
+        redirectTo: window.location.origin,
+      },
+    });
+    if (error) throw error;
+  }
+
   async function signUp({ fullName, email, password }: SignUpParams): Promise<SignUpResult> {
     // SECURITY: Never send `role` in user_metadata. Database trigger `public.handle_new_user()`
     // deterministically provisions `public.profiles` with role = 'owner'.
@@ -126,7 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const role = resolveRole(profile);
   return (
-    <AuthContext.Provider value={{ user, session, profile, role, loading, signIn, signUp, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ user, session, profile, role, loading, signIn, signInWithGoogle, signUp, signOut, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );
