@@ -4,13 +4,25 @@ import { supabase } from '@/lib/supabase';
 import type { Profile, UserRole } from '@/types/database';
 import { resolveRole } from '@/lib/roles';
 
+export interface SignUpParams {
+  fullName: string;
+  email: string;
+  password: string;
+}
+
+export interface SignUpResult {
+  requiresEmailVerification: boolean;
+}
+
 interface AuthState {
   user: User | null;
   session: Session | null;
   profile: Profile | null;
   role: UserRole;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  signIn: (email: string, password: string) => Promise<UserRole>;
+  signInWithGoogle: () => Promise<void>;
+  signUp: (params: SignUpParams) => Promise<SignUpResult>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -23,15 +35,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function loadProfile(uid: string | undefined) {
-      if (!uid) {
-        setProfile(null);
-        return;
-      }
-      const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
-      setProfile((data as Profile | null) ?? null);
+  async function loadProfile(uid: string | undefined): Promise<Profile | null> {
+    if (!uid) {
+      setProfile(null);
+      return null;
     }
+    const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
+    const loaded = (data as Profile | null) ?? null;
+    setProfile(loaded);
+    return loaded;
+  }
+
+  useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
       setUser(data.session?.user ?? null);
@@ -44,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(null);
         setLoading(false);
       } else {
+        setLoading(true);
         void loadProfile(s.user.id).finally(() => setLoading(false));
       }
     });
@@ -61,9 +77,55 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile((data as Profile | null) ?? null);
   }
 
-  async function signIn(email: string, password: string) {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+  async function signIn(email: string, password: string): Promise<UserRole> {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
+    const signedUser = data.user ?? data.session?.user ?? null;
+    setSession(data.session);
+    setUser(signedUser);
+    const loaded = await loadProfile(signedUser?.id);
+    return resolveRole(loaded);
+  }
+
+  async function signInWithGoogle(): Promise<void> {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        // The returned URL must be included in Supabase Auth's redirect allow list.
+        redirectTo: window.location.origin,
+      },
+    });
+    if (error) throw error;
+  }
+
+  async function signUp({ fullName, email, password }: SignUpParams): Promise<SignUpResult> {
+    // SECURITY: Never send `role` in user_metadata. Database trigger `public.handle_new_user()`
+    // deterministically provisions `public.profiles` with role = 'owner'.
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        data: {
+          full_name: fullName.trim(),
+        },
+      },
+    });
+    if (error) throw error;
+
+    // Supabase obfuscated duplicate email indicator when email confirmation is enabled
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      throw new Error('Email sudah terdaftar.');
+    }
+
+    if (data.session) {
+      const signedUser = data.user ?? data.session.user ?? null;
+      setSession(data.session);
+      setUser(signedUser);
+      await loadProfile(signedUser?.id);
+      return { requiresEmailVerification: false };
+    }
+
+    return { requiresEmailVerification: true };
   }
 
   async function signOut() {
@@ -75,7 +137,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const role = resolveRole(profile);
-  return <AuthContext.Provider value={{ user, session, profile, role, loading, signIn, signOut, refreshProfile }}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{ user, session, profile, role, loading, signIn, signInWithGoogle, signUp, signOut, refreshProfile }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthState {

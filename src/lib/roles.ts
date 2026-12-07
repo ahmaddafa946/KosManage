@@ -26,8 +26,8 @@ export function isValidRole(value: unknown): value is UserRole {
 }
 
 // Deterministic home per role. Used for cross-role redirects.
-// owner -> '/', tenant -> '/tenant'. No loops: target is always
+// owner -> '/dashboard', tenant -> '/tenant'. No loops: target is always
 // a route the role is allowed to open.
 export function getHomePath(role: UserRole): string {
-  return role === 'tenant' ? '/tenant' : '/';
+  return role === 'tenant' ? '/tenant' : '/dashboard';
 }

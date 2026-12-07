@@ -1,0 +1,46 @@
+name: Verify KosManage Staging PR
+
+on:
+  push:
+    branches:
+      - feat/monthly-billing-tenant-gateway-finance
+      - feat/fds-data-ai-google-auth
+  pull_request:
+    branches:
+      - staging
+      - feat/monthly-billing-tenant-gateway-finance
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kosmanage-staging-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, tests, and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run unit and component tests
+        run: npm test
+
+      - name: Build
+        run: npm run build

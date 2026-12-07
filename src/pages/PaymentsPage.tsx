@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { CalendarClock, Plus, Pencil, Trash2 } from 'lucide-react';
 import { useProperty } from '@/hooks/useProperty';
 import { getPayments, createPayment, updatePayment, deletePayment } from '@/services/payments';
+import MonthlyBillingDialog from '@/components/payments/MonthlyBillingDialog';
 import { getTenants } from '@/services/tenants';
 import { paymentSchema, type PaymentInput } from '@/schemas/payment';
 import { mapSupabaseError } from '@/lib/errors';
@@ -40,6 +41,7 @@ export default function PaymentsPage() {
   const [confirmDelete, setConfirmDelete] = useState<Payment | null>(null);
   const [sortKey, setSortKey] = useState<PaymentSortKey>('due_date');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+  const [billingDialogOpen, setBillingDialogOpen] = useState(false);
 
   async function load() {
     if (!property) return;
@@ -158,6 +160,9 @@ export default function PaymentsPage() {
           <SelectContent><SelectItem value="all">Semua metode</SelectItem><SelectItem value="cash">Cash</SelectItem><SelectItem value="transfer">Transfer</SelectItem><SelectItem value="ewallet">E-Wallet</SelectItem><SelectItem value="qris">QRIS</SelectItem></SelectContent>
         </Select>
         <Button variant="outline" onClick={() => void load()}>Terapkan</Button>
+        <Button variant="outline" onClick={() => setBillingDialogOpen(true)}>
+          <CalendarClock className="h-4 w-4" /> Buat Tagihan Bulanan
+        </Button>
         <Button onClick={openCreate}><Plus className="h-4 w-4" /> Catat Pembayaran</Button>
       </div>
 
@@ -242,6 +247,15 @@ export default function PaymentsPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {property && (
+        <MonthlyBillingDialog
+          open={billingDialogOpen}
+          onOpenChange={setBillingDialogOpen}
+          propertyId={property.id}
+          onGenerated={load}
+        />
+      )}
 
       <Dialog open={!!confirmDelete} onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}>
         <DialogContent>

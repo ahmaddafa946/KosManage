@@ -16,8 +16,8 @@ describe('isValidRole (fail closed)', () => {
 });
 
 describe('getHomePath (deterministic, no loops)', () => {
-  it('owner -> /, tenant -> /tenant', () => {
-    expect(getHomePath('owner')).toBe('/');
+  it('owner -> /dashboard, tenant -> /tenant', () => {
+    expect(getHomePath('owner')).toBe('/dashboard');
     expect(getHomePath('tenant')).toBe('/tenant');
   });
 });

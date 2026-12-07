@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Building2, LogIn, ShieldCheck } from 'lucide-react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Building2, Chrome, LogIn, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
+import { getHomePath, isValidRole } from '@/lib/roles';
 import { loginSchema } from '@/schemas/auth';
 import { mapSupabaseError } from '@/lib/errors';
 import { Button } from '@/components/ui/button';
@@ -10,13 +11,30 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function LoginPage() {
-  const { signIn } = useAuth();
+  const { user, profile, loading, signIn, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  if (!loading && user && isValidRole(profile?.role)) {
+    return <Navigate to={getHomePath(profile.role)} replace />;
+  }
+
+  async function handleGoogleSignIn() {
+    setFormError(null);
+    setFieldErrors({});
+    setBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setFormError(mapSupabaseError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function handleUseDemoAccount() {
     setEmail('owner@kosmanage.dev');
@@ -41,8 +59,8 @@ export default function LoginPage() {
     setFieldErrors({});
     setBusy(true);
     try {
-      await signIn(parsed.data.email, parsed.data.password);
-      navigate('/', { replace: true });
+      const signedRole = await signIn(parsed.data.email, parsed.data.password);
+      navigate(getHomePath(signedRole ?? 'owner'), { replace: true });
     } catch (err) {
       setFormError(mapSupabaseError(err));
     } finally {
@@ -54,11 +72,11 @@ export default function LoginPage() {
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-[8%] top-[12%] h-48 w-48 rounded-full bg-cyan-300/30 blur-3xl"
+        className="pointer-events-none absolute left-[8%] top-[12%] h-48 w-48 rounded-full bg-cyan-300/30 blur-3xl dark:bg-cyan-500/10"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-[8%] right-[8%] h-64 w-64 rounded-full bg-blue-400/25 blur-3xl"
+        className="pointer-events-none absolute bottom-[8%] right-[8%] h-64 w-64 rounded-full bg-blue-400/25 blur-3xl dark:bg-blue-500/10"
       />
 
       <Card className="glass-strong relative w-full max-w-md overflow-hidden rounded-[1.75rem]">
@@ -66,7 +84,17 @@ export default function LoginPage() {
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent"
         />
-        <CardHeader className="space-y-5 p-7 pb-5 sm:p-8 sm:pb-6">
+        <CardHeader className="space-y-4 p-7 pb-5 sm:p-8 sm:pb-6">
+          <div className="flex items-center justify-between">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Beranda
+            </Link>
+          </div>
+
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 ring-1 ring-white/80 dark:ring-white/10">
               <Building2 className="h-5 w-5 text-primary" aria-hidden="true" />
@@ -129,6 +157,17 @@ export default function LoginPage() {
             <Button
               type="button"
               variant="outline"
+              className="h-11 w-full rounded-xl"
+              onClick={handleGoogleSignIn}
+              disabled={busy}
+            >
+              <Chrome className="h-4 w-4" aria-hidden="true" />
+              Lanjutkan dengan Google
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
               className="h-10 w-full rounded-xl"
               onClick={handleUseDemoAccount}
               disabled={busy}
@@ -137,6 +176,13 @@ export default function LoginPage() {
             </Button>
             <p className="text-center text-xs text-muted-foreground">
               Menggunakan akun demo: owner@kosmanage.dev
+            </p>
+
+            <p className="text-center text-sm text-muted-foreground">
+              Belum memiliki akun?{' '}
+              <Link to="/register" className="font-semibold text-primary hover:underline">
+                Daftar sekarang
+              </Link>
             </p>
 
             <div className="flex items-start gap-2 rounded-xl border border-white/60 bg-white/35 px-3 py-2.5 dark:border-white/10 dark:bg-white/5 text-xs leading-5 text-muted-foreground backdrop-blur-xl">

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Wrench } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Sparkles, Wrench } from 'lucide-react';
 import { getMyTenantOccupancy } from '@/services/tenantDashboard';
 import {
   createMaintenanceReport,
   getMyMaintenanceReports,
   uploadMaintenanceReportPhoto,
+  suggestMaintenanceReport,
+  type MaintenanceAiSuggestion,
 } from '@/services/maintenance';
 import { maintenanceCreateSchema } from '@/schemas/maintenance';
 import { mapSupabaseError } from '@/lib/errors';
@@ -56,6 +58,9 @@ export default function TenantReportsPage() {
     file: null as File | null,
   });
   const [formError, setFormError] = useState<string | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiSuggestion, setAiSuggestion] = useState<MaintenanceAiSuggestion | null>(null);
   const [sortKey, setSortKey] = useState<TenantReportSortKey>('created_at');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
 
@@ -110,6 +115,40 @@ export default function TenantReportsPage() {
       file: null,
     });
     setFormError(null);
+    setAiError(null);
+    setAiSuggestion(null);
+  }
+
+  async function handleAiAssist() {
+    setAiBusy(true);
+    setAiError(null);
+    setAiSuggestion(null);
+    try {
+      const suggestion = await suggestMaintenanceReport({
+        title: form.title,
+        description: form.description,
+        category: form.category,
+        priority: form.priority,
+      });
+      setAiSuggestion(suggestion);
+    } catch (err) {
+      setAiError(mapSupabaseError(err));
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  function applyAiSuggestion() {
+    if (!aiSuggestion) return;
+    setForm((current) => ({
+      ...current,
+      title: aiSuggestion.suggested_title,
+      description: aiSuggestion.improved_description,
+      category: aiSuggestion.suggested_category,
+      priority: aiSuggestion.suggested_priority,
+    }));
+    setAiSuggestion(null);
+    setAiError(null);
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -236,10 +275,51 @@ export default function TenantReportsPage() {
                 id="report-description"
                 value={form.description}
                 onChange={(event) => setForm({ ...form, description: event.target.value })}
-                disabled={busy}
+                disabled={busy || aiBusy}
                 placeholder="Jelaskan kendala yang terjadi..."
                 className="min-h-28 w-full rounded-xl border border-white/70 bg-white/55 px-3 py-2 text-sm shadow-sm backdrop-blur-xl focus-visible:bg-white/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:focus-visible:bg-white/10"
               />
+              <div className="space-y-2 rounded-xl border border-primary/15 bg-primary/5 p-3">
+                <p className="text-xs leading-5 text-muted-foreground">
+                  Asisten AI dapat merapikan teks dan memberi saran kategori/prioritas. Teks akan dikirim ke penyedia AI; jangan masukkan nama lengkap, nomor telepon, atau data pribadi.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    void handleAiAssist();
+                  }}
+                  disabled={busy || aiBusy || !form.title.trim() || !form.description.trim()}
+                >
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  {aiBusy ? 'Menganalisis...' : 'Bantu rapikan dengan AI'}
+                </Button>
+                {aiError && <p role="alert" className="text-xs text-destructive">{aiError}</p>}
+                {aiSuggestion && (
+                  <div className="space-y-2 rounded-lg bg-background p-3">
+                    <p className="text-sm font-semibold">Saran AI - periksa sebelum digunakan</p>
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium text-muted-foreground">Judul yang disarankan</p>
+                      <p className="text-sm">{aiSuggestion.suggested_title}</p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium text-muted-foreground">Deskripsi yang disarankan</p>
+                      <p className="text-sm">{aiSuggestion.improved_description}</p>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{aiSuggestion.reason}</p>
+                    <p className="text-xs">
+                      Kategori: <strong>{aiSuggestion.suggested_category}</strong> · Prioritas: <strong>{aiSuggestion.suggested_priority}</strong>
+                    </p>
+                    {aiSuggestion.safety_note && <p className="text-xs text-amber-700">{aiSuggestion.safety_note}</p>}
+                    <Button type="button" size="sm" onClick={applyAiSuggestion} disabled={busy}>
+                      Terapkan saran AI
+                    </Button>
+                  </div>
+                )}
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">

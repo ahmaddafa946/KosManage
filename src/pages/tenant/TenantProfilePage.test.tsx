@@ -18,6 +18,15 @@ vi.mock('@/features/auth/AuthContext', () => ({
   useAuth: () => ({
     user: { email: 'tenant@example.com' },
     refreshProfile: mocks.refreshProfile,
+    signOut: vi.fn(),
+  }),
+}));
+
+vi.mock('@/features/theme/ThemeContext', () => ({
+  useTheme: () => ({
+    theme: 'light',
+    toggleTheme: vi.fn(),
+    setTheme: vi.fn(),
   }),
 }));
 

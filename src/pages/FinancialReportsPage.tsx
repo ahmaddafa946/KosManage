@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Wallet } from 'lucide-react';
 import { useProperty } from '@/hooks/useProperty';
 import { getRevenueReport, periodRange } from '@/services/dashboard';
+import { getBarPercentage, getFinancialMetrics } from '@/lib/financeMetrics';
 import { mapSupabaseError } from '@/lib/errors';
 import { formatRupiah } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SortableTableHead } from '@/components/ui/sortable-table-head';
 import { sortRows, type SortDirection } from '@/lib/sorting';
@@ -53,9 +54,7 @@ export default function FinancialReportsPage() {
     else { setSortKey(key); setSortDirection('asc'); }
   }
 
-  const totalDue = revenue.reduce((sum, row) => sum + row.due, 0);
-  const totalPaid = revenue.reduce((sum, row) => sum + row.paid, 0);
-  const totalOutstanding = revenue.reduce((sum, row) => sum + row.outstanding, 0);
+  const metrics = getFinancialMetrics(revenue);
 
   if (loading) {
     return (
@@ -72,7 +71,7 @@ export default function FinancialReportsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-xl font-semibold"><Wallet className="h-5 w-5" /> Laporan Keuangan</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Ringkasan tagihan, pembayaran diterima, dan tunggakan.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Ringkasan tagihan, penerimaan, tunggakan, dan tingkat penagihan pada periode terpilih.</p>
         </div>
         <Select value={range} onValueChange={(value) => setRange(value as RangeKey)}>
           <SelectTrigger className="w-48" aria-label="Filter periode"><SelectValue /></SelectTrigger>
@@ -92,10 +91,26 @@ export default function FinancialReportsPage() {
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Total Tagihan</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">{formatRupiah(totalDue)}</div></CardContent></Card>
-        <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Total Diterima</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">{formatRupiah(totalPaid)}</div></CardContent></Card>
-        <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Tunggakan</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">{formatRupiah(totalOutstanding)}</div></CardContent></Card>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Total Tagihan</CardTitle></CardHeader>
+          <CardContent><div className="text-2xl font-bold">{formatRupiah(metrics.totalDue)}</div></CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Total Diterima</CardTitle></CardHeader>
+          <CardContent><div className="text-2xl font-bold">{formatRupiah(metrics.totalPaid)}</div></CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Tunggakan</CardTitle></CardHeader>
+          <CardContent><div className="text-2xl font-bold">{formatRupiah(metrics.totalOutstanding)}</div></CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Tingkat Penagihan</CardTitle></CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{metrics.collectionRate.toLocaleString('id-ID', { maximumFractionDigits: 1 })}%</div>
+            <p className="mt-1 text-xs text-muted-foreground">Rata-rata diterima/bulan: {formatRupiah(metrics.averageMonthlyReceived)}</p>
+          </CardContent>
+        </Card>
       </div>
 
       <Card>
@@ -110,6 +125,7 @@ export default function FinancialReportsPage() {
   <SortableTableHead active={sortKey === 'due'} direction={sortDirection} onSort={() => handleSort('due')}>Tagihan</SortableTableHead>
   <SortableTableHead active={sortKey === 'paid'} direction={sortDirection} onSort={() => handleSort('paid')}>Diterima</SortableTableHead>
   <SortableTableHead active={sortKey === 'outstanding'} direction={sortDirection} onSort={() => handleSort('outstanding')}>Sisa</SortableTableHead>
+  <TableHead>Tingkat Penagihan</TableHead>
 </TableRow></TableHeader>
               <TableBody>
                 {sortedRevenue.map((row) => (
@@ -118,6 +134,26 @@ export default function FinancialReportsPage() {
                     <TableCell>{formatRupiah(row.due)}</TableCell>
                     <TableCell>{formatRupiah(row.paid)}</TableCell>
                     <TableCell>{formatRupiah(row.outstanding)}</TableCell>
+                    <TableCell className="min-w-40">
+                      <div className="flex items-center gap-2">
+                        <div
+                          className="h-2 w-24 overflow-hidden rounded-full bg-muted"
+                          role="progressbar"
+                          aria-label={`Tingkat penagihan ${row.period}`}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={getBarPercentage(row.paid, row.due)}
+                        >
+                          <div
+                            className="h-full rounded-full bg-primary"
+                            style={{ width: `${getBarPercentage(row.paid, row.due)}%` }}
+                          />
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {row.due > 0 ? `${getBarPercentage(row.paid, row.due).toLocaleString('id-ID', { maximumFractionDigits: 1 })}%` : '0%'}
+                        </span>
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
