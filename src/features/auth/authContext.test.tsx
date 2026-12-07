@@ -7,6 +7,7 @@ import { RoleGuard } from '@/features/auth/ProtectedRoute';
 const mockGetSession = vi.hoisted(() => vi.fn());
 const mockOnAuthStateChange = vi.hoisted(() => vi.fn());
 const mockSignInWithPassword = vi.hoisted(() => vi.fn());
+const mockSignInWithOAuth = vi.hoisted(() => vi.fn());
 const mockMaybeSingle = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/supabase', () => ({
@@ -15,6 +16,7 @@ vi.mock('@/lib/supabase', () => ({
       getSession: mockGetSession,
       onAuthStateChange: mockOnAuthStateChange,
       signInWithPassword: mockSignInWithPassword,
+      signInWithOAuth: mockSignInWithOAuth,
       signOut: vi.fn(),
     },
     from: () => ({
@@ -49,6 +51,29 @@ describe('AuthContext post-login redirect', () => {
     mockOnAuthStateChange.mockReturnValue({
       data: { subscription: { unsubscribe: vi.fn() } },
     });
+  });
+
+  it('meminta Supabase OAuth Google dengan redirect ke origin aplikasi', async () => {
+    mockSignInWithOAuth.mockResolvedValueOnce({ data: { provider: 'google', url: 'https://accounts.google.test' }, error: null });
+
+    function GoogleButton() {
+      const { signInWithGoogle } = useAuth();
+      return <button onClick={() => void signInWithGoogle()}>Google</button>;
+    }
+
+    render(
+      <AuthProvider>
+        <MemoryRouter>
+          <GoogleButton />
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Google' }));
+    await waitFor(() => expect(mockSignInWithOAuth).toHaveBeenCalledWith({
+      provider: 'google',
+      options: { redirectTo: window.location.origin },
+    }));
   });
 
   it('memuat user dan profile sebelum signIn selesai agar RoleGuard langsung ke dashboard', async () => {
