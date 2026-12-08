@@ -142,6 +142,37 @@ erDiagram
 - `idx_payments_due_date`
 - `idx_payments_billing_period`
 
+### notifications (shared Web/Mobile event feed)
+
+| Column | Type | Nullable | Notes |
+|--------|------|----------|-------|
+| id | uuid | NO | PK, default `gen_random_uuid()` |
+| profile_id | uuid | NO | FK → `profiles(id)` ON DELETE CASCADE; recipient account |
+| title | varchar(200) | NO | Short notification title |
+| message | text | NO | Human-readable message |
+| type | varchar(50) | NO | Event identifier, e.g. `maintenance_created`, `maintenance_status_changed`, `billing_created` |
+| data | jsonb | NO | Default `{}`; related entity IDs/deep-link metadata |
+| is_read | boolean | NO | Default `false` |
+| created_at | timestamptz | NO | Default `now()` |
+
+**Purpose:** One persisted notification feed shared by the Tenant Web portal and Owner Mobile application. The client displays the latest 50 rows; the unread badge is counted independently over all unread rows for the signed-in profile.
+
+**Indexes:** `idx_notifications_profile (profile_id, is_read, created_at DESC)`.
+
+**RLS and privileges:**
+- `SELECT`: authenticated user can read only rows where `profile_id = auth.uid()`.
+- `UPDATE`: authenticated user can update only their own rows; the `WITH CHECK` keeps `profile_id` unchanged.
+- No authenticated `INSERT` or `DELETE`; application clients cannot forge notifications. Event rows are inserted by trusted database triggers or server-side functions.
+- RLS stays enabled; authenticated receives only `SELECT, UPDATE` table privileges. Realtime publication is enabled for `public.notifications`.
+
+**Canonical migration source:** The shared Supabase project is managed from the Mobile repository, not by a duplicate Web-side schema. The relevant tracked migrations are:
+- `ahmaddafa946/KosManage_MobileApp/supabase/migrations/20261008000000_payment_billing_system.sql` — creates the table, index, and initial own-row policies.
+- `.../20261008100000_payment_reliability_hardening.sql` — hardens notification SELECT/UPDATE policies.
+- `.../20261203140000_grant_table_privileges_for_roles.sql` — grants authenticated only SELECT/UPDATE on notifications.
+- `.../20261209090000_notification_center_maintenance_events.sql` — persists maintenance events and adds notifications to `supabase_realtime`.
+
+The Web repository intentionally does not duplicate these migrations; schema changes are authored and applied through the canonical Mobile backend repository so the shared database has one migration history.
+
 ## Why these tables (and not more)
 
 | Table | Business reason |
@@ -152,7 +183,7 @@ erDiagram
 | tenants | Occupancy records |
 | payments | Billing per period |
 
-**Not in MVP:** `staff`, `roles`, `payment_transactions`, `notifications`, `documents`, `utilities` — no clear MVP business need (see ASSUMPTIONS).
+**Not in MVP:** `staff`, `roles`, `documents`, `utilities` — no clear MVP business need (see ASSUMPTIONS). The `notifications` table is part of the shared operational schema described above.
 
 ## Status computation (payments)
 
@@ -199,7 +230,8 @@ is_property_owner(p_property_id uuid) returns boolean
 
 | File | Purpose |
 |------|---------|
-| `supabase/migrations/20260326000000_init_kosmanage.sql` | Enums/checks, tables, indexes, functions, triggers, RLS |
+| `supabase/migrations/20260326000000_init_kosmanage.sql` (Web bootstrap baseline) | Initial Web-owned schema objects |
+| Shared backend — see `ahmaddafa946/KosManage_MobileApp/supabase/migrations/` | Canonical operational schema, including notifications, billing, maintenance, shared RLS and Realtime |
 
 ## Seed
 
