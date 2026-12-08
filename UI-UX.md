@@ -80,8 +80,21 @@ Sidebar dapat di-collapse. Icon: Lucide React.
 | `/payments/new` | Form pembayaran | |
 | `/reports` | Laporan | Occupancy + income + filter periode |
 | `/settings` | Pengaturan | Profil, nama property, logout |
+| `/notifications` | Pusat Notifikasi Owner | Riwayat notifikasi Owner, jumlah belum dibaca, tandai dibaca, navigasi ke halaman terkait |
+| `/tenant/notifications` | Pusat Notifikasi Tenant | Riwayat notifikasi Tenant, jumlah belum dibaca, tandai dibaca, navigasi ke halaman terkait |
 
 Gunakan modal/drawer untuk create/edit jika lebih cepat; tetap sediakan navigasi jelas.
+
+## Pusat Notifikasi
+
+- Notifikasi tersimpan pada tabel Supabase `public.notifications`; tabel ini merupakan sumber data yang sama untuk aplikasi Web dan Mobile.
+- Header menampilkan ikon lonceng dan jumlah notifikasi belum dibaca. Jumlah unread dihitung dari seluruh baris milik akun, bukan hanya 50 baris yang sedang ditampilkan.
+- Owner membuka `/notifications`; Tenant membuka `/tenant/notifications`.
+- Halaman menampilkan maksimal 50 notifikasi terbaru dengan judul, pesan, waktu, dan status sudah/belum dibaca.
+- Pengguna dapat menandai satu notifikasi atau seluruh notifikasi sebagai dibaca.
+- Klik notifikasi membuka halaman operasional yang sesuai, misalnya Laporan Maintenance atau Pembayaran.
+- Perubahan notifikasi diperbarui lewat Supabase Realtime; saat koneksi pulih, daftar disinkronkan ulang dari database.
+- Data yang dibaca selalu dibatasi oleh `profile_id` akun aktif dan RLS Supabase. Klien tidak membuat notifikasi secara langsung; event dibuat oleh proses backend/database.
 
 ## Dashboard
 
