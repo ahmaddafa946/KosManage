@@ -11,6 +11,7 @@ describe('getNotificationDestination', () => {
   it('opens maintenance reports for the correct role', () => {
     expect(getNotificationDestination({ type: 'maintenance_created' }, 'owner')).toBe('/reports');
     expect(getNotificationDestination({ type: 'maintenance_status_changed' }, 'tenant')).toBe('/tenant/reports');
+    expect(getNotificationDestination({ type: 'maintenance_received' }, 'tenant')).toBe('/tenant/reports');
   });
 
   it('opens payment pages for owner and tenant events', () => {
