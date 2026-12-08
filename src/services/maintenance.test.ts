@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { invokeTelegram } = vi.hoisted(() => ({
+const { invokeTelegram, fromMock } = vi.hoisted(() => ({
   invokeTelegram: vi.fn(),
+  fromMock: vi.fn(),
 }));
 
 vi.mock('@/lib/supabase', () => ({
@@ -9,6 +10,7 @@ vi.mock('@/lib/supabase', () => ({
     functions: {
       invoke: invokeTelegram,
     },
+    from: fromMock,
   },
 }));
 
@@ -100,5 +102,44 @@ describe('maintenance Telegram notification dispatch', () => {
       sampleReport,
       'A-01',
     )).resolves.toBeUndefined();
+  });
+
+  it('mengembalikan laporan yang sudah tersimpan tanpa menunggu Telegram', async () => {
+    const savedReport = { ...sampleReport, status: 'submitted' };
+    const single = vi.fn().mockResolvedValue({ data: savedReport, error: null });
+    const insert = vi.fn().mockReturnValue({
+      select: () => ({ single }),
+    });
+    fromMock.mockReturnValue({ insert });
+
+    let releaseTelegram: ((value: unknown) => void) | undefined;
+    invokeTelegram.mockImplementation(() => new Promise((resolve) => {
+      releaseTelegram = resolve;
+    }));
+
+    const reportPromise = svc.createMaintenanceReport(
+      {
+        propertyId: 'property-1',
+        tenantId: 'tenant-1',
+        roomId: 'room-1',
+        roomNumber: 'A-01',
+      },
+      {
+        title: 'AC bocor',
+        description: 'Air menetes dari AC',
+        category: 'AC',
+        priority: 'medium',
+      },
+    );
+
+    const finishedBeforeTelegram = await Promise.race([
+      reportPromise.then(() => true),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 25)),
+    ]);
+
+    expect(finishedBeforeTelegram).toBe(true);
+    expect(invokeTelegram).toHaveBeenCalledWith('telegram-notify', expect.any(Object));
+    releaseTelegram?.({ data: { ok: true }, error: null });
+    await reportPromise;
   });
 });
