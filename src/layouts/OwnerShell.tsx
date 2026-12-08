@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import {
-  ChevronsLeft, ChevronsRight, LogOut, Building2, Bell, Settings, ChevronDown
+  ChevronsLeft, ChevronsRight, LogOut, Building2, Settings, ChevronDown
 } from 'lucide-react';
 import { OWNER_NAV } from '@/lib/nav';
 import { cn } from '@/lib/utils';
@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import NotificationBell from '@/features/notifications/NotificationBell';
 
 
 export default function OwnerShell() {
@@ -82,10 +83,7 @@ export default function OwnerShell() {
           <div className="flex items-center gap-4">
             {/* Icons */}
             <div className="flex items-center gap-3 text-slate-500">
-              <button type="button" aria-label="Notifikasi" className="relative p-1 hover:text-slate-700 dark:hover:text-slate-300 transition-colors">
-                <Bell className="h-5 w-5" />
-                <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900"></span>
-              </button>
+              <NotificationBell />
               <button type="button" aria-label="Pengaturan" className="p-1 hover:text-slate-700 dark:hover:text-slate-300 transition-colors" onClick={() => navigate('/settings')}>
                 <Settings className="h-5 w-5" />
               </button>
