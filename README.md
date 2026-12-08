@@ -8,14 +8,13 @@ Modern desktop application for small-to-medium boarding house (kos) management.
 
 ## Features
 
-- Authentication (email/password; Google OAuth via Supabase Auth, pending provider configuration)
+- Authentication (email/password and Google OAuth via Supabase Auth)
 - Dashboard (occupancy, income, arrears)
 - Room management
 - Tenant management
 - Payment tracking with computed statuses
 - Operational and financial reports
 - Tenant portal: dashboard, room, payments, maintenance reports, history, profile
-- Shared Notification Center for Owner and Tenant (persisted in Supabase with Realtime updates)
 
 ## Architecture overview
 
@@ -108,15 +107,12 @@ Documented in [DEVELOPMENT.md](DEVELOPMENT.md). App scripts become available aft
 
 ## Database
 
-The Web and Flutter Mobile apps share one Supabase PostgreSQL project. The canonical operational schema and its migration history are maintained in the Mobile repository; do not create duplicate Web migrations for shared objects. Shared tables include `profiles`, `properties`, `rooms`, `tenants`, `payments`, `maintenance_reports`, and `notifications`.
+PostgreSQL tables: `profiles`, `properties`, `rooms`, `tenants`, `payments`.
 
-Ownership-based RLS, occupancy triggers, payment status computation, and the shared Notification Center schema are defined in:
+Ownership-based RLS, occupancy triggers, and payment status computation are defined in:
 
 - [DATABASE.md](DATABASE.md)
 - [supabase/migrations/20260326000000_init_kosmanage.sql](supabase/migrations/20260326000000_init_kosmanage.sql)
-- [Canonical Mobile backend migrations](https://github.com/ahmaddafa946/KosManage_MobileApp/tree/main/supabase/migrations)
-- [Notification table and policies](https://github.com/ahmaddafa946/KosManage_MobileApp/blob/main/supabase/migrations/20261008000000_payment_billing_system.sql)
-- [Maintenance notification events and Realtime publication](https://github.com/ahmaddafa946/KosManage_MobileApp/blob/main/supabase/migrations/20261209090000_notification_center_maintenance_events.sql)
 
 ## Contributing
 
