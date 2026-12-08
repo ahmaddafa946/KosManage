@@ -1,12 +1,13 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import {
-  ChevronsLeft, ChevronsRight, LogOut, Building2, Bell, Settings, ChevronDown
+  ChevronsLeft, ChevronsRight, LogOut, Building2, Settings, ChevronDown
 } from 'lucide-react';
 import { TENANT_NAV } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/button';
+import NotificationBell from '@/features/notifications/NotificationBell';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -74,9 +75,7 @@ export default function TenantShell() {
           <div className="flex items-center gap-4">
             {/* Icons */}
             <div className="flex items-center gap-3 text-slate-500">
-              <button className="relative p-1 hover:text-slate-700 dark:hover:text-slate-300 transition-colors">
-                <Bell className="h-5 w-5" />
-              </button>
+              <NotificationBell />
               <button className="p-1 hover:text-slate-700 dark:hover:text-slate-300 transition-colors" onClick={() => navigate('/tenant/profile')}>
                 <Settings className="h-5 w-5" />
               </button>
