@@ -146,6 +146,7 @@ export default function NotificationsPage() {
                   </span>
                   <button
                     type="button"
+                    aria-label={`Buka notifikasi ${item.title}`}
                     className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     onClick={() => void openNotification(item)}
                     disabled={busyId === item.id}
