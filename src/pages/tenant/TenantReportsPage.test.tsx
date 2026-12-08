@@ -85,7 +85,7 @@ describe('TenantReportsPage (Slice 11, FR-140)', () => {
     fireEvent.change(screen.getByLabelText('Deskripsi'), { target: { value: 'Tidak menyala' } });
     fireEvent.click(screen.getByRole('button', { name: 'Ajukan Laporan' }));
     await waitFor(() => expect(mocks.createMaintenanceReport).toHaveBeenCalledWith(
-      { propertyId: 'p1', tenantId: 't1', roomId: 'r1' },
+      { propertyId: 'p1', tenantId: 't1', roomId: 'r1', roomNumber: 'A-01' },
       { title: 'Lampu mati', description: 'Tidak menyala', category: 'other', priority: 'medium' },
     ));
   });
