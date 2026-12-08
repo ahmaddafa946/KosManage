@@ -13,6 +13,7 @@ import { supabase } from '@/lib/supabase';
 import {
   applyNotificationRealtimeChange,
   isCurrentNotificationAccount,
+  isLatestNotificationRefresh,
   markSelectedNotificationsAsRead,
   mergeNotificationSnapshot,
   type NotificationRealtimeChange,
@@ -51,6 +52,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const realtimeChangesRef = useRef<
     Array<{ sequence: number; change: NotificationRealtimeChange }>
   >([]);
+  const refreshRequestRef = useRef(0);
   const unreadCountRequestRef = useRef(0);
 
   const refreshUnreadCount = useCallback(async (requestUserId: string) => {
@@ -81,6 +83,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     const requestUserId = user?.id;
     if (!requestUserId) {
+      refreshRequestRef.current += 1;
       setNotifications([]);
       setUnreadCount(0);
       setLoading(false);
@@ -88,6 +91,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    const requestId = ++refreshRequestRef.current;
     const startingEventSequence = eventSequenceRef.current;
     setLoading(true);
     setError(null);
@@ -104,14 +108,21 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       data = (result.data ?? []) as AppNotification[];
       queryError = result.error;
     } catch {
-      if (!isCurrentNotificationAccount(requestUserId, currentUserIdRef.current)) return;
+      if (
+        !isCurrentNotificationAccount(requestUserId, currentUserIdRef.current) ||
+        !isLatestNotificationRefresh(requestId, refreshRequestRef.current)
+      ) return;
       setError('Notifikasi belum dapat dimuat. Periksa koneksi lalu coba lagi.');
       setLoading(false);
       return;
     }
 
-    // Never commit a previous account's response into the next account's UI.
-    if (!isCurrentNotificationAccount(requestUserId, currentUserIdRef.current)) return;
+    // Only the most recent snapshot may commit. This prevents a slower
+    // reconnect/manual refresh from overwriting a newer reconciled snapshot.
+    if (
+      !isCurrentNotificationAccount(requestUserId, currentUserIdRef.current) ||
+      !isLatestNotificationRefresh(requestId, refreshRequestRef.current)
+    ) return;
 
     if (queryError) {
       setError('Notifikasi belum dapat dimuat. Periksa koneksi lalu coba lagi.');
