@@ -12,24 +12,14 @@
 | Topic | Decision |
 |-------|----------|
 | Provider | Supabase Auth |
-| MVP method | Email + password |
+| MVP methods | Email + password and optional Google OAuth via Supabase Auth |
 | Password storage | Supabase only (never custom local password DB) |
 | Session | Supabase client session persistence in the desktop webview |
 | Logout | `signOut()` clears session; UI returns to login |
+| OAuth callback | Browser Supabase client detects the PKCE code in the callback URL and exchanges it for a session (`detectSessionInUrl: true`) |
 | Expired session | Treat as unauthenticated; redirect to login |
 
 Related: FR-001–004, SEC-001.
-
-## Notification Center access
-
-The Tenant Web and Owner Mobile notification center use the shared `public.notifications` table. The canonical policies live in the Mobile backend repository migrations:
-- `notif_select_own`: `SELECT` only when `profile_id = (SELECT auth.uid())`.
-- `notif_update_own`: `UPDATE` only own rows, with the same predicate in `WITH CHECK`.
-- Authenticated SQL privileges: `SELECT, UPDATE` only; no direct `INSERT` or `DELETE`.
-- Event creation is performed by database triggers/server-side functions. The client cannot choose a recipient or forge a notification.
-- Realtime events are filtered by the authenticated `profile_id`; RLS remains the final data-access boundary.
-
-Migration source of truth: `ahmaddafa946/KosManage_MobileApp/supabase/migrations/` (not a duplicate migration tree in this Web repository).
 
 ## Authorization model
 
