@@ -55,21 +55,27 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
   const refreshUnreadCount = useCallback(async (requestUserId: string) => {
     const requestSequence = ++unreadCountRequestRef.current;
-    const { count, error: countError } = await supabase
-      .from('notifications')
-      .select('id', { count: 'exact', head: true })
-      .eq('profile_id', requestUserId)
-      .eq('is_read', false);
+    try {
+      const { count, error: countError } = await supabase
+        .from('notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('profile_id', requestUserId)
+        .eq('is_read', false);
 
-    if (!isCurrentNotificationAccount(requestUserId, currentUserIdRef.current)) return;
-    if (requestSequence !== unreadCountRequestRef.current) return;
+      if (!isCurrentNotificationAccount(requestUserId, currentUserIdRef.current)) return;
+      if (requestSequence !== unreadCountRequestRef.current) return;
 
-    if (countError) {
+      if (countError) {
+        setError('Jumlah notifikasi belum dapat diperbarui. Coba muat ulang.');
+        return;
+      }
+
+      setUnreadCount(count ?? 0);
+    } catch {
+      if (!isCurrentNotificationAccount(requestUserId, currentUserIdRef.current)) return;
+      if (requestSequence !== unreadCountRequestRef.current) return;
       setError('Jumlah notifikasi belum dapat diperbarui. Coba muat ulang.');
-      return;
     }
-
-    setUnreadCount(count ?? 0);
   }, []);
 
   const refresh = useCallback(async () => {
@@ -86,12 +92,23 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError(null);
 
-    const { data, error: queryError } = await supabase
-      .from('notifications')
-      .select('id, profile_id, title, message, type, data, is_read, created_at')
-      .eq('profile_id', requestUserId)
-      .order('created_at', { ascending: false })
-      .limit(50);
+    let data: AppNotification[] | null = null;
+    let queryError: unknown = null;
+    try {
+      const result = await supabase
+        .from('notifications')
+        .select('id, profile_id, title, message, type, data, is_read, created_at')
+        .eq('profile_id', requestUserId)
+        .order('created_at', { ascending: false })
+        .limit(50);
+      data = (result.data ?? []) as AppNotification[];
+      queryError = result.error;
+    } catch {
+      if (!isCurrentNotificationAccount(requestUserId, currentUserIdRef.current)) return;
+      setError('Notifikasi belum dapat dimuat. Periksa koneksi lalu coba lagi.');
+      setLoading(false);
+      return;
+    }
 
     // Never commit a previous account's response into the next account's UI.
     if (!isCurrentNotificationAccount(requestUserId, currentUserIdRef.current)) return;
@@ -108,7 +125,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
     setNotifications(
       mergeNotificationSnapshot(
-        (data ?? []) as AppNotification[],
+        data ?? [],
         changesDuringRequest,
       ),
     );
