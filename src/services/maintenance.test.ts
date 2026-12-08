@@ -22,7 +22,7 @@ const sampleReport = {
   category: 'AC',
   status: 'in_progress',
   updated_at: '2026-12-08T10:00:00.000Z',
-};
+} as const;
 
 describe('maintenance service contract', () => {
   it('mengekspos fungsi yang diharapkan, tanpa storage/upload', () => {
