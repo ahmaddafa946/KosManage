@@ -68,6 +68,13 @@ export function isCurrentNotificationAccount(
   return currentUserId === requestUserId;
 }
 
+export function isLatestNotificationRefresh(
+  requestId: number,
+  latestRequestId: number,
+): boolean {
+  return requestId === latestRequestId;
+}
+
 
 export interface NotificationTarget {
   type: string;
