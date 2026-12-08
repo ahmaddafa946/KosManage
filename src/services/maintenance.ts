@@ -136,7 +136,8 @@ export async function createMaintenanceReport(
     .single();
   if (error) throw error;
   const report = data as MaintenanceReport;
-  await dispatchMaintenanceTelegramNotification(
+  // Fire and forget: persistence is authoritative; Telegram is a side effect.
+  void dispatchMaintenanceTelegramNotification(
     'maintenance_created',
     report,
     ctx.roomNumber,
@@ -159,7 +160,8 @@ export async function updateMaintenanceReport(
 
   const report = data as MaintenanceReport;
   if (patch.status && patch.status !== notificationContext.previousStatus) {
-    await dispatchMaintenanceTelegramNotification(
+    // Keep the owner status action responsive even when Telegram is slow.
+    void dispatchMaintenanceTelegramNotification(
       'tenant_maintenance_status_changed',
       report,
       notificationContext.roomNumber,
