@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import RegisterPage from './RegisterPage';
 
 const mockSignUp = vi.hoisted(() => vi.fn());
+const mockSignInWithGoogle = vi.hoisted(() => vi.fn());
 const mockNavigate = vi.hoisted(() => vi.fn());
 
 vi.mock('@/features/auth/AuthContext', () => ({
@@ -12,6 +13,7 @@ vi.mock('@/features/auth/AuthContext', () => ({
     profile: null,
     loading: false,
     signUp: mockSignUp,
+    signInWithGoogle: mockSignInWithGoogle,
   }),
 }));
 

@@ -88,11 +88,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signInWithGoogle(): Promise<void> {
+    const redirectTo = `${window.location.origin}/auth/callback`;
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        // The returned URL must be included in Supabase Auth's redirect allow list.
-        redirectTo: window.location.origin,
+        // Must be included in Supabase Auth's Redirect URLs allowlist.
+        redirectTo,
+        queryParams: {
+          prompt: 'select_account',
+        },
       },
     });
     if (error) throw error;

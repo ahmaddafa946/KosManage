@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Building2, CheckCircle2, ShieldCheck, UserPlus } from 'lucide-react';
+import { ArrowLeft, Building2, CheckCircle2, Chrome, ShieldCheck, UserPlus } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { getHomePath, isValidRole } from '@/lib/roles';
 import { registerSchema } from '@/schemas/auth';
@@ -18,7 +18,7 @@ interface RegisterFieldErrors {
 }
 
 export default function RegisterPage() {
-  const { user, profile, loading, signUp } = useAuth();
+  const { user, profile, loading, signUp, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
 
   const [fullName, setFullName] = useState('');
@@ -32,6 +32,19 @@ export default function RegisterPage() {
 
   if (!loading && user && isValidRole(profile?.role)) {
     return <Navigate to={getHomePath(profile.role)} replace />;
+  }
+
+  async function handleGoogleRegister() {
+    setFormError(null);
+    setFieldErrors({});
+    setBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setFormError(mapSupabaseError(err));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -220,6 +233,23 @@ export default function RegisterPage() {
               <Button type="submit" className="h-11 w-full rounded-xl text-[0.95rem]" disabled={busy}>
                 <UserPlus className="h-4 w-4" aria-hidden="true" />
                 {busy ? 'Memproses pendaftaran...' : 'Daftar Akun Owner'}
+              </Button>
+
+              <div className="relative flex items-center py-1">
+                <div className="flex-grow border-t border-border/70" />
+                <span className="mx-3 shrink-0 text-xs text-muted-foreground">atau</span>
+                <div className="flex-grow border-t border-border/70" />
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 w-full rounded-xl text-[0.95rem]"
+                disabled={busy}
+                onClick={() => void handleGoogleRegister()}
+              >
+                <Chrome className="h-4 w-4" aria-hidden="true" />
+                Daftar dengan Google
               </Button>
 
               <p className="text-center text-sm text-muted-foreground">

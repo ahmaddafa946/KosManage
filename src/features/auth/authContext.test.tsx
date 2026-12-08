@@ -72,7 +72,10 @@ describe('AuthContext post-login redirect', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Google' }));
     await waitFor(() => expect(mockSignInWithOAuth).toHaveBeenCalledWith({
       provider: 'google',
-      options: { redirectTo: window.location.origin },
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+        queryParams: { prompt: 'select_account' },
+      },
     }));
   });
 

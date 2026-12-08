@@ -11,6 +11,21 @@ export function mapSupabaseError(error: unknown): string {
   if (/PROPERTY_ACCESS_DENIED|AUTHENTICATION_REQUIRED/i.test(msg)) {
     return 'Anda tidak memiliki akses ke properti ini.';
   }
+  if (/unsupported provider|provider is not enabled|google.*not enabled/i.test(msg)) {
+    return 'Login Google belum diaktifkan pada server Supabase Staging. Hubungi administrator untuk mengaktifkan Google Provider.';
+  }
+  if (/\baccess_denied\b|user_cancelled|cancelled|canceled|dibatalkan/i.test(msg)) {
+    return 'Proses masuk dengan Google dibatalkan.';
+  }
+  if (/redirect_uri_mismatch|redirect.*not allowed/i.test(msg)) {
+    return 'Redirect URL Google OAuth belum terdaftar pada allowlist Supabase / Google Cloud Console.';
+  }
+  if (/invalid_client|unauthorized_client/i.test(msg)) {
+    return 'Konfigurasi Google OAuth Client ID atau Secret tidak valid.';
+  }
+  if (/oauth|exchange.*code|bad_oauth_state/i.test(msg)) {
+    return 'Autentikasi Google gagal diselesaikan. Silakan coba masuk kembali.';
+  }
   if (/INVALID_BILLING_PERIOD/i.test(msg)) return 'Format periode tagihan tidak valid.';
   if (/INVALID_DUE_DATE/i.test(msg)) return 'Tanggal jatuh tempo harus berada di dalam bulan tagihan yang dipilih.';
   if (/user already registered|already registered|email sudah terdaftar/i.test(msg)) {
