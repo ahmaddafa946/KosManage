@@ -57,12 +57,15 @@ export default function NotificationsPage() {
     setBusyId(item.id);
     try {
       if (!item.is_read) await markAsRead(item.id);
-      navigate(getNotificationDestination(item, role));
     } catch {
-      setActionError('Status notifikasi gagal diperbarui. Coba lagi.');
+      // A temporary read-state failure should not block opening the related
+      // page. The notification remains unread and can be retried later.
+      setActionError('Status notifikasi gagal diperbarui. Notifikasi tetap dapat dibuka.');
     } finally {
       setBusyId(null);
     }
+
+    navigate(getNotificationDestination(item, role));
   }
 
   async function handleMarkAll() {
