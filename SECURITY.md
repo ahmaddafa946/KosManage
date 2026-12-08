@@ -12,10 +12,11 @@
 | Topic | Decision |
 |-------|----------|
 | Provider | Supabase Auth |
-| MVP method | Email + password |
+| MVP methods | Email + password and optional Google OAuth via Supabase Auth |
 | Password storage | Supabase only (never custom local password DB) |
 | Session | Supabase client session persistence in the desktop webview |
 | Logout | `signOut()` clears session; UI returns to login |
+| OAuth callback | Browser Supabase client detects the PKCE code in the callback URL and exchanges it for a session (`detectSessionInUrl: true`) |
 | Expired session | Treat as unauthenticated; redirect to login |
 
 Related: FR-001–004, SEC-001.
