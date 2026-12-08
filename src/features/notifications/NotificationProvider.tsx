@@ -4,22 +4,22 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { supabase } from '@/lib/supabase';
+import {
+  applyNotificationRealtimeChange,
+  isCurrentNotificationAccount,
+  markSelectedNotificationsAsRead,
+  mergeNotificationSnapshot,
+  type NotificationRealtimeChange,
+  type NotificationRecord,
+} from './notification-utils';
 
-export interface AppNotification {
-  id: string;
-  profile_id: string;
-  title: string;
-  message: string;
-  type: string;
-  data: Record<string, unknown> | null;
-  is_read: boolean;
-  created_at: string;
-}
+export type AppNotification = NotificationRecord;
 
 interface NotificationContextValue {
   notifications: AppNotification[];
@@ -36,26 +36,65 @@ const NotificationContext = createContext<NotificationContextValue | null>(null)
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // A manual refresh may finish after logout or another account signs in.
+  // Keep the currently rendered account ID outside any request closure.
+  const currentUserIdRef = useRef<string | null>(user?.id ?? null);
+  currentUserIdRef.current = user?.id ?? null;
+
+  // Realtime changes are buffered while a REST snapshot is in flight. The
+  // snapshot is then reconciled with those events instead of overwriting them.
+  const eventSequenceRef = useRef(0);
+  const realtimeChangesRef = useRef<
+    Array<{ sequence: number; change: NotificationRealtimeChange }>
+  >([]);
+  const unreadCountRequestRef = useRef(0);
+
+  const refreshUnreadCount = useCallback(async (requestUserId: string) => {
+    const requestSequence = ++unreadCountRequestRef.current;
+    const { count, error: countError } = await supabase
+      .from('notifications')
+      .select('id', { count: 'exact', head: true })
+      .eq('profile_id', requestUserId)
+      .eq('is_read', false);
+
+    if (!isCurrentNotificationAccount(requestUserId, currentUserIdRef.current)) return;
+    if (requestSequence !== unreadCountRequestRef.current) return;
+
+    if (countError) {
+      setError('Jumlah notifikasi belum dapat diperbarui. Coba muat ulang.');
+      return;
+    }
+
+    setUnreadCount(count ?? 0);
+  }, []);
+
   const refresh = useCallback(async () => {
-    const userId = user?.id;
-    if (!userId) {
+    const requestUserId = user?.id;
+    if (!requestUserId) {
       setNotifications([]);
+      setUnreadCount(0);
       setLoading(false);
       setError(null);
       return;
     }
 
+    const startingEventSequence = eventSequenceRef.current;
     setLoading(true);
     setError(null);
+
     const { data, error: queryError } = await supabase
       .from('notifications')
       .select('id, profile_id, title, message, type, data, is_read, created_at')
-      .eq('profile_id', userId)
+      .eq('profile_id', requestUserId)
       .order('created_at', { ascending: false })
       .limit(50);
+
+    // Never commit a previous account's response into the next account's UI.
+    if (!isCurrentNotificationAccount(requestUserId, currentUserIdRef.current)) return;
 
     if (queryError) {
       setError('Notifikasi belum dapat dimuat. Periksa koneksi lalu coba lagi.');
@@ -63,41 +102,45 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    setNotifications((data ?? []) as AppNotification[]);
+    const changesDuringRequest = realtimeChangesRef.current
+      .filter((entry) => entry.sequence > startingEventSequence)
+      .map((entry) => entry.change);
+
+    setNotifications(
+      mergeNotificationSnapshot(
+        (data ?? []) as AppNotification[],
+        changesDuringRequest,
+      ),
+    );
+
+    // The changes in this snapshot have now been reconciled. Keep only any
+    // events that arrive after the current sequence value.
+    const reconciledSequence = eventSequenceRef.current;
+    realtimeChangesRef.current = realtimeChangesRef.current.filter(
+      (entry) => entry.sequence > reconciledSequence,
+    );
+
     setLoading(false);
-  }, [user?.id]);
+    void refreshUnreadCount(requestUserId);
+  }, [user?.id, refreshUnreadCount]);
 
   useEffect(() => {
     let active = true;
+    let initialLoadStarted = false;
     const userId = user?.id;
 
     if (!userId) {
       setNotifications([]);
+      setUnreadCount(0);
       setLoading(false);
       setError(null);
       return;
     }
 
     setNotifications([]);
+    setUnreadCount(0);
     setLoading(true);
     setError(null);
-
-    void (async () => {
-      const { data, error: queryError } = await supabase
-        .from('notifications')
-        .select('id, profile_id, title, message, type, data, is_read, created_at')
-        .eq('profile_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(50);
-
-      if (!active) return;
-      if (queryError) {
-        setError('Notifikasi belum dapat dimuat. Periksa koneksi lalu coba lagi.');
-      } else {
-        setNotifications((data ?? []) as AppNotification[]);
-      }
-      setLoading(false);
-    })();
 
     const channel = supabase
       .channel(`notifications:${userId}`)
@@ -110,33 +153,58 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           filter: `profile_id=eq.${userId}`,
         },
         (payload) => {
-          if (!active) return;
-
-          if (payload.eventType === 'DELETE') {
-            const deletedId = (payload.old as { id?: string }).id;
-            if (deletedId) {
-              setNotifications((current) => current.filter((item) => item.id !== deletedId));
-            }
+          if (!active || !isCurrentNotificationAccount(userId, currentUserIdRef.current)) {
             return;
           }
 
-          const record = payload.new as AppNotification;
-          if (!record?.id || record.profile_id !== userId) return;
+          let change: NotificationRealtimeChange;
+          if (payload.eventType === 'DELETE') {
+            const deletedId = (payload.old as { id?: string }).id;
+            if (!deletedId) return;
+            change = { eventType: 'DELETE', id: deletedId };
+          } else {
+            const record = payload.new as AppNotification;
+            if (!record?.id || record.profile_id !== userId) return;
+            change = {
+              eventType: payload.eventType === 'INSERT' ? 'INSERT' : 'UPDATE',
+              notification: record,
+            };
+          }
 
-          setNotifications((current) => {
-            const exists = current.some((item) => item.id === record.id);
-            const next = exists
-              ? current.map((item) => item.id === record.id ? record : item)
-              : [record, ...current];
-            return next
-              .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
-              .slice(0, 50);
-          });
+          const sequence = ++eventSequenceRef.current;
+          realtimeChangesRef.current.push({ sequence, change });
+          if (realtimeChangesRef.current.length > 200) {
+            realtimeChangesRef.current = realtimeChangesRef.current.slice(-200);
+          }
+
+          setNotifications((current) =>
+            applyNotificationRealtimeChange(current, change),
+          );
+          // Query the full unread total; the visible list is intentionally
+          // limited to 50 rows and is not a reliable unread-count source.
+          void refreshUnreadCount(userId);
         },
       )
       .subscribe((status) => {
+        if (!active || !isCurrentNotificationAccount(userId, currentUserIdRef.current)) {
+          return;
+        }
+
+        if (status === 'SUBSCRIBED' && !initialLoadStarted) {
+          // Subscribe first, then take the REST snapshot. This closes the gap
+          // where an insert could occur between snapshot and subscription.
+          initialLoadStarted = true;
+          void refresh();
+          return;
+        }
+
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           setError('Pembaruan real-time terputus. Daftar tetap bisa diperbarui manual.');
+          // Load the persisted list even when Realtime cannot connect.
+          if (!initialLoadStarted) {
+            initialLoadStarted = true;
+            void refresh();
+          }
         }
       });
 
@@ -144,7 +212,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       active = false;
       void supabase.removeChannel(channel);
     };
-  }, [user?.id]);
+  }, [user?.id, refresh, refreshUnreadCount]);
 
   const markAsRead = useCallback(async (id: string) => {
     const userId = user?.id;
@@ -157,34 +225,54 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       .eq('profile_id', userId);
 
     if (updateError) throw updateError;
+
+    if (!isCurrentNotificationAccount(userId, currentUserIdRef.current)) return;
     setNotifications((current) => current.map((item) =>
       item.id === id ? { ...item, is_read: true } : item,
     ));
-  }, [user?.id]);
+    void refreshUnreadCount(userId);
+  }, [user?.id, refreshUnreadCount]);
 
   const markAllAsRead = useCallback(async () => {
     const userId = user?.id;
     if (!userId) return;
 
-    const { error: updateError } = await supabase
+    const { data, error: updateError } = await supabase
       .from('notifications')
       .update({ is_read: true })
       .eq('profile_id', userId)
-      .eq('is_read', false);
+      .eq('is_read', false)
+      .select('id');
 
     if (updateError) throw updateError;
-    setNotifications((current) => current.map((item) => ({ ...item, is_read: true })));
-  }, [user?.id]);
+
+    if (!isCurrentNotificationAccount(userId, currentUserIdRef.current)) return;
+    // Only mark rows returned by the database write. A notification inserted
+    // after that write must remain unread in local state as it does in the DB.
+    const updatedIds = (data ?? []).map((row) => row.id as string);
+    setNotifications((current) =>
+      markSelectedNotificationsAsRead(current, updatedIds),
+    );
+    void refreshUnreadCount(userId);
+  }, [user?.id, refreshUnreadCount]);
 
   const value = useMemo<NotificationContextValue>(() => ({
     notifications,
-    unreadCount: notifications.filter((item) => !item.is_read).length,
+    unreadCount,
     loading,
     error,
     refresh,
     markAsRead,
     markAllAsRead,
-  }), [notifications, loading, error, refresh, markAsRead, markAllAsRead]);
+  }), [
+    notifications,
+    unreadCount,
+    loading,
+    error,
+    refresh,
+    markAsRead,
+    markAllAsRead,
+  ]);
 
   return (
     <NotificationContext.Provider value={value}>
