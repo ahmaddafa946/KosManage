@@ -58,7 +58,7 @@ describe('NotificationsPage', () => {
     mocks.markAsRead.mockRejectedValueOnce(new Error('temporary network error'));
 
     render(<NotificationsPage />);
-    fireEvent.click(screen.getByRole('button', { name: /Laporan maintenance baru/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Buka notifikasi Laporan maintenance baru' }));
 
     await waitFor(() => {
       expect(mocks.navigate).toHaveBeenCalledWith('/reports');
