@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   getNotificationDestination,
   isCurrentNotificationAccount,
+  isLatestNotificationRefresh,
   markSelectedNotificationsAsRead,
   mergeNotificationSnapshot,
 } from './notification-utils';
@@ -92,5 +93,11 @@ describe('notification state helpers', () => {
   it('rejects refresh results after the active account changes', () => {
     expect(isCurrentNotificationAccount('profile-old', 'profile-new')).toBe(false);
     expect(isCurrentNotificationAccount('profile-current', 'profile-current')).toBe(true);
+  });
+
+
+  it('rejects snapshots from superseded concurrent refresh requests', () => {
+    expect(isLatestNotificationRefresh(1, 2)).toBe(false);
+    expect(isLatestNotificationRefresh(2, 2)).toBe(true);
   });
 });
