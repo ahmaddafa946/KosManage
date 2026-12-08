@@ -176,6 +176,7 @@ export default function TenantReportsPage() {
         propertyId,
         tenantId,
         roomId,
+        roomNumber,
       }, parsed.data);
 
       let finalReport = created;

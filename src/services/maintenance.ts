@@ -52,6 +52,67 @@ export interface CreateMaintenanceContext {
   propertyId: string;
   tenantId: string;
   roomId: string | null;
+  roomNumber?: string | null;
+}
+
+type MaintenanceTelegramEvent =
+  | 'maintenance_created'
+  | 'tenant_maintenance_status_changed';
+
+interface MaintenanceStatusNotificationContext {
+  roomNumber?: string | null;
+  previousStatus?: MaintenanceStatus;
+}
+
+const MAINTENANCE_STATUS_LABEL: Record<MaintenanceStatus, string> = {
+  submitted: 'Diajukan',
+  in_progress: 'Sedang diproses',
+  resolved: 'Selesai',
+  closed: 'Ditutup',
+};
+
+/**
+ * Best-effort notification dispatch. A Telegram outage must never roll back
+ * or make an already-saved maintenance report appear to have failed.
+ */
+export async function dispatchMaintenanceTelegramNotification(
+  eventType: MaintenanceTelegramEvent,
+  report: Pick<
+    MaintenanceReport,
+    'id' | 'property_id' | 'tenant_id' | 'title' | 'category' | 'status' | 'updated_at'
+  >,
+  roomNumber?: string | null,
+): Promise<void> {
+  const body = eventType === 'maintenance_created'
+    ? {
+      event_type: eventType,
+      property_id: report.property_id,
+      dedupe_key: `maintenance_created:${report.id}`,
+      data: {
+        title: report.title,
+        category: report.category,
+        status: MAINTENANCE_STATUS_LABEL[report.status],
+        room_number: roomNumber || '-',
+      },
+    }
+    : {
+      event_type: eventType,
+      property_id: report.property_id,
+      tenant_id: report.tenant_id,
+      dedupe_key: `maintenance_status_changed:${report.id}:${report.status}:${report.updated_at}`,
+      data: {
+        title: report.title,
+        status: MAINTENANCE_STATUS_LABEL[report.status],
+        room_number: roomNumber || '-',
+      },
+    };
+
+  try {
+    const { error } = await supabase.functions.invoke('telegram-notify', { body });
+    if (error) console.warn('Telegram maintenance notification could not be sent.');
+  } catch {
+    console.warn('Telegram maintenance notification could not be sent.');
+  }
 }
 
 // propertyId/tenantId/roomId come from the caller's verified session
@@ -74,12 +135,20 @@ export async function createMaintenanceReport(
     .select()
     .single();
   if (error) throw error;
-  return data as MaintenanceReport;
+  const report = data as MaintenanceReport;
+  // Fire and forget: persistence is authoritative; Telegram is a side effect.
+  void dispatchMaintenanceTelegramNotification(
+    'maintenance_created',
+    report,
+    ctx.roomNumber,
+  );
+  return report;
 }
 
 export async function updateMaintenanceReport(
   id: string,
   patch: MaintenanceOwnerUpdateInput,
+  notificationContext: MaintenanceStatusNotificationContext = {},
 ): Promise<MaintenanceReport> {
   const { data, error } = await supabase
     .from('maintenance_reports')
@@ -88,7 +157,17 @@ export async function updateMaintenanceReport(
     .select()
     .single();
   if (error) throw error;
-  return data as MaintenanceReport;
+
+  const report = data as MaintenanceReport;
+  if (patch.status && patch.status !== notificationContext.previousStatus) {
+    // Keep the owner status action responsive even when Telegram is slow.
+    void dispatchMaintenanceTelegramNotification(
+      'tenant_maintenance_status_changed',
+      report,
+      notificationContext.roomNumber,
+    );
+  }
+  return report;
 }
 
 // Tenant edit: content fields only; status change rejected client-side

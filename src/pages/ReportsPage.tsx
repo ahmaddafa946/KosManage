@@ -124,7 +124,11 @@ export default function ReportsPage() {
     setBusyId(report.id);
     setError(null);
     try {
-      const updated = await updateMaintenanceReport(report.id, { status: next });
+      const updated = await updateMaintenanceReport(
+        report.id,
+        { status: next },
+        { roomNumber: roomLabel(report.room_id), previousStatus: report.status },
+      );
       setReports((current) => current.map((item) => item.id === updated.id ? updated : item));
     } catch (err) {
       setError(mapSupabaseError(err));
