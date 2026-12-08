@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { getNotificationDestination } from './notification-utils';
+import {
+  getNotificationDestination,
+  isCurrentNotificationAccount,
+  markSelectedNotificationsAsRead,
+  mergeNotificationSnapshot,
+} from './notification-utils';
 
 describe('getNotificationDestination', () => {
   it('opens maintenance reports for the correct role', () => {
