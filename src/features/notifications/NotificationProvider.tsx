@@ -60,7 +60,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     if (queryError) {
       setError('Notifikasi belum dapat dimuat. Periksa koneksi lalu coba lagi.');
       setLoading(false);
-      throw queryError;
+      return;
     }
 
     setNotifications((data ?? []) as AppNotification[]);
