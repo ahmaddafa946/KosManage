@@ -87,7 +87,7 @@ export function getNotificationDestination(
 ): string {
   const type = notification.type;
 
-  if (type === 'maintenance_created' || type === 'maintenance_status_changed') {
+  if (type.startsWith('maintenance_')) {
     return role === 'tenant' ? '/tenant/reports' : '/reports';
   }
 
