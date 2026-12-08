@@ -190,10 +190,12 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        if (status === 'SUBSCRIBED' && !initialLoadStarted) {
+        if (status === 'SUBSCRIBED') {
           // Subscribe first, then take the REST snapshot. This closes the gap
           // where an insert could occur between snapshot and subscription.
+          // Refresh again after a reconnect to catch events missed while offline.
           initialLoadStarted = true;
+          setError(null);
           void refresh();
           return;
         }
