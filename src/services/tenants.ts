@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import type { Tenant, TenantStatus, WhatsAppConsent } from '@/types/database';
+import type { Tenant, TenantStatus } from '@/types/database';
 import type { TenantInput } from '@/schemas/tenant';
 
 export interface TenantFilters {
@@ -66,54 +66,4 @@ export async function deactivateTenant(id: string, endDate?: string | null): Pro
 export async function deleteTenant(id: string): Promise<void> {
   const { error } = await supabase.from('tenants').delete().eq('id', id);
   if (error) throw error;
-}
-
-export async function getTenantConsentsByProperty(
-  propertyId: string,
-): Promise<Record<string, WhatsAppConsent>> {
-  const { data, error } = await supabase
-    .from('whatsapp_consents')
-    .select('*')
-    .eq('property_id', propertyId);
-  if (error) throw error;
-  const map: Record<string, WhatsAppConsent> = {};
-  for (const row of (data ?? []) as WhatsAppConsent[]) {
-    if (row.tenant_id) map[row.tenant_id] = row;
-  }
-  return map;
-}
-
-export interface WhatsAppDemoStatus {
-  demoMode: boolean;
-  providerMode?: string;
-  credentialsReady?: boolean;
-}
-
-export interface WhatsAppDemoSendResult {
-  status: 'sent';
-  wamid: string;
-  recipient: string;
-  template?: string;
-}
-
-export async function getWhatsAppDemoStatus(): Promise<WhatsAppDemoStatus> {
-  const { data, error } = await supabase.functions.invoke('whatsapp-demo-send', {
-    body: { action: 'status' },
-  });
-  if (error || !data) return { demoMode: false };
-  return data as WhatsAppDemoStatus;
-}
-
-export async function sendWhatsAppDemoMessage(): Promise<WhatsAppDemoSendResult> {
-  const { data, error } = await supabase.functions.invoke('whatsapp-demo-send', {
-    body: { action: 'send' },
-  });
-  if (error) {
-    throw new Error(error.message || 'Gagal mengirim pesan WhatsApp demo.');
-  }
-  const payload = data as (WhatsAppDemoSendResult & { error?: string }) | null;
-  if (!payload || payload.error || !payload.wamid) {
-    throw new Error(payload?.error || 'Respons pengiriman WhatsApp demo tidak valid.');
-  }
-  return payload;
 }

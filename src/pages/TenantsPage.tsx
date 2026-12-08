@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Search, Pencil, UserX, Trash2, MessageSquare } from 'lucide-react';
+import { Plus, Search, Pencil, UserX, Trash2 } from 'lucide-react';
 import { useProperty } from '@/hooks/useProperty';
-import { getTenants, getTenantConsentsByProperty, getWhatsAppDemoStatus, sendWhatsAppDemoMessage, createTenant, updateTenant, deactivateTenant, deleteTenant } from '@/services/tenants';
+import { getTenants, createTenant, updateTenant, deactivateTenant, deleteTenant } from '@/services/tenants';
 import { getAvailableRooms, getRooms } from '@/services/rooms';
 import { tenantSchema, type TenantInput } from '@/schemas/tenant';
 import { mapSupabaseError } from '@/lib/errors';
 import { formatRupiah, formatDate } from '@/lib/utils';
-import type { Room, Tenant, TenantStatus, WhatsAppConsent } from '@/types/database';
+import type { Room, Tenant, TenantStatus } from '@/types/database';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -26,7 +26,6 @@ const EMPTY: TenantInput = { name: '', phone: '', email: '', identity_number: ''
 export default function TenantsPage() {
   const { property, loading: propLoading } = useProperty();
   const [tenants, setTenants] = useState<Tenant[]>([]);
-  const [consentsByTenantId, setConsentsByTenantId] = useState<Record<string, WhatsAppConsent>>({});
   const [availRooms, setAvailRooms] = useState<Room[]>([]);
   const [allRooms, setAllRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
@@ -41,26 +40,19 @@ export default function TenantsPage() {
   const [confirmDelete, setConfirmDelete] = useState<Tenant | null>(null);
   const [sortKey, setSortKey] = useState<TenantSortKey>('name');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
-  const [demoMode, setDemoMode] = useState(false);
-  const [demoBusy, setDemoBusy] = useState(false);
-  const [demoResult, setDemoResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function load() {
     if (!property) return;
     setLoading(true);
     try {
-      const [t, a, all, consents, demoStatus] = await Promise.all([
+      const [t, a, all] = await Promise.all([
         getTenants(property.id, { q: q || undefined, status }),
         getAvailableRooms(property.id),
         getRooms(property.id),
-        getTenantConsentsByProperty(property.id).catch(() => ({})),
-        getWhatsAppDemoStatus().catch(() => ({ demoMode: false })),
       ]);
       setTenants(t);
       setAvailRooms(a);
       setAllRooms(all);
-      setConsentsByTenantId(consents);
-      setDemoMode(Boolean(demoStatus.demoMode));
       setError(null);
     } catch (e) {
       setError(mapSupabaseError(e));
@@ -84,18 +76,6 @@ export default function TenantsPage() {
   function handleSort(key: TenantSortKey) {
     if (sortKey === key) setSortDirection((direction) => direction === 'asc' ? 'desc' : 'asc');
     else { setSortKey(key); setSortDirection('asc'); }
-  }
-
-  function renderConsentBadge(consent?: WhatsAppConsent) {
-    if (!consent || consent.consent_status === 'pending') {
-      return <Badge variant="secondary">Belum Setuju</Badge>;
-    }
-    if (consent.consent_status === 'opted_in') {
-      const detail = consent.consented_at ? `Disetujui (${formatDate(consent.consented_at)})` : 'Disetujui';
-      return <Badge variant="success" title={detail}>Disetujui</Badge>;
-    }
-    const detail = consent.opted_out_at ? `Dicabut (${formatDate(consent.opted_out_at)})` : 'Dicabut';
-    return <Badge variant="destructive" title={detail}>Dicabut</Badge>;
   }
 
   function roomLabel(id: string | null): string {
@@ -171,25 +151,6 @@ export default function TenantsPage() {
     }
   }
 
-  async function handleSendDemo() {
-    setDemoBusy(true);
-    setDemoResult(null);
-    try {
-      const res = await sendWhatsAppDemoMessage();
-      setDemoResult({
-        ok: true,
-        text: `Diterima Meta (sent) ke ${res.recipient} · ID: ${res.wamid}`,
-      });
-    } catch (e) {
-      setDemoResult({
-        ok: false,
-        text: e instanceof Error ? e.message : 'Gagal mengirim pesan WhatsApp demo.',
-      });
-    } finally {
-      setDemoBusy(false);
-    }
-  }
-
   const roomOptions = editing ? [...availRooms, ...allRooms.filter((r) => r.id === editing.room_id)] : availRooms;
 
   return (
@@ -204,22 +165,8 @@ export default function TenantsPage() {
           <SelectContent><SelectItem value="all">Semua</SelectItem><SelectItem value="active">Aktif</SelectItem><SelectItem value="inactive">Nonaktif</SelectItem></SelectContent>
         </Select>
         <Button variant="outline" onClick={() => void load()}>Cari</Button>
-        {demoMode && (
-          <Button variant="outline" onClick={() => void handleSendDemo()} disabled={demoBusy}>
-            <MessageSquare className="h-4 w-4" /> {demoBusy ? 'Mengirim Demo...' : 'Kirim Pesan WhatsApp Demo'}
-          </Button>
-        )}
         <Button onClick={openCreate}><Plus className="h-4 w-4" /> Tambah Penghuni</Button>
       </div>
-
-      {demoResult && (
-        <div
-          role={demoResult.ok ? 'status' : 'alert'}
-          className={`rounded-md p-3 text-sm ${demoResult.ok ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-destructive/10 text-destructive'}`}
-        >
-          {demoResult.text}
-        </div>
-      )}
 
       {error && <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive" role="alert">{error}</div>}
 
@@ -239,7 +186,6 @@ export default function TenantsPage() {
   <SortableTableHead active={sortKey === 'name'} direction={sortDirection} onSort={() => handleSort('name')}>Nama</SortableTableHead>
   <SortableTableHead active={sortKey === 'room'} direction={sortDirection} onSort={() => handleSort('room')}>Kamar</SortableTableHead>
   <SortableTableHead active={sortKey === 'phone'} direction={sortDirection} onSort={() => handleSort('phone')}>Telepon</SortableTableHead>
-  <TableHead>WhatsApp</TableHead>
   <SortableTableHead active={sortKey === 'start_date'} direction={sortDirection} onSort={() => handleSort('start_date')}>Mulai</SortableTableHead>
   <SortableTableHead active={sortKey === 'rent_price'} direction={sortDirection} onSort={() => handleSort('rent_price')}>Sewa</SortableTableHead>
   <SortableTableHead active={sortKey === 'status'} direction={sortDirection} onSort={() => handleSort('status')}>Status</SortableTableHead>
@@ -251,7 +197,6 @@ export default function TenantsPage() {
                     <TableCell className="font-medium">{t.name}</TableCell>
                     <TableCell>{roomLabel(t.room_id)}</TableCell>
                     <TableCell>{t.phone ?? '-'}</TableCell>
-                    <TableCell>{renderConsentBadge(consentsByTenantId[t.id])}</TableCell>
                     <TableCell>{formatDate(t.start_date)}</TableCell>
                     <TableCell>{formatRupiah(Number(t.rent_price))}</TableCell>
                     <TableCell>{t.status === 'active' ? <Badge>Aktif</Badge> : <Badge variant="secondary">Nonaktif</Badge>}</TableCell>

@@ -127,19 +127,3 @@ export interface MaintenanceReport {
   updated_at: string;
   resolved_at: string | null;
 }
-
-export type WhatsAppConsentStatus = 'pending' | 'opted_in' | 'opted_out';
-
-export interface WhatsAppConsent {
-  id: string;
-  property_id: string;
-  tenant_id: string;
-  phone_number: string;
-  consent_status: WhatsAppConsentStatus;
-  consent_source: string | null;
-  consented_at: string | null;
-  opted_out_at: string | null;
-  opt_out_reason?: string | null;
-  notes?: string | null;
-  updated_at?: string;
-}
