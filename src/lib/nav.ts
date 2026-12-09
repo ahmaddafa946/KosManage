@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, BedDouble, Users, Wallet, BarChart3,
-  History, Wrench,
+  History, Wrench, FileSpreadsheet,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -19,6 +19,7 @@ export const OWNER_NAV: NavItem[] = [
   { to: '/payments', label: 'Pembayaran', icon: Wallet, end: false },
   { to: '/reports', label: 'Laporan', icon: BarChart3, end: false },
   { to: '/financial-reports', label: 'Laporan Keuangan', icon: Wallet, end: false },
+  { to: '/import', label: 'Import Data', icon: FileSpreadsheet, end: false },
 ];
 
 // D8: tenant sees 6 items (Laporan Saya = maintenance reports, Riwayat = history).

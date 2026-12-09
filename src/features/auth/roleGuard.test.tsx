@@ -112,9 +112,9 @@ describe('PublicHomeRoute & RoleGuard matrix', () => {
 });
 
 describe('nav separation (D8)', () => {
-  it('owner nav has 6 items with Dashboard pointing to /dashboard and existing routes preserved', () => {
+  it('owner nav has 7 items with Dashboard pointing to /dashboard and existing routes preserved', () => {
     const labels = OWNER_NAV.map((i) => i.label);
-    expect(labels).toEqual(['Dashboard', 'Kamar', 'Penghuni', 'Pembayaran', 'Laporan', 'Laporan Keuangan']);
+    expect(labels).toEqual(['Dashboard', 'Kamar', 'Penghuni', 'Pembayaran', 'Laporan', 'Laporan Keuangan', 'Import Data']);
     expect(OWNER_NAV[0]?.to).toBe('/dashboard');
     expect(OWNER_NAV.map((i) => i.to)).toEqual([
       '/dashboard',
@@ -123,6 +123,7 @@ describe('nav separation (D8)', () => {
       '/payments',
       '/reports',
       '/financial-reports',
+      '/import',
     ]);
   });
 
@@ -131,5 +132,6 @@ describe('nav separation (D8)', () => {
     expect(labels).toEqual(['Dashboard', 'Kamar Saya', 'Pembayaran', 'Laporan Saya', 'Riwayat']);
     expect(labels).not.toContain('Penghuni');
     expect(labels).not.toContain('Laporan Keuangan');
+    expect(labels).not.toContain('Import Data');
   });
 });

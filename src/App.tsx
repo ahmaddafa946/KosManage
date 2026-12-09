@@ -11,6 +11,7 @@ import TenantsPage from './pages/TenantsPage';
 import PaymentsPage from './pages/PaymentsPage';
 import ReportsPage from './pages/ReportsPage';
 import FinancialReportsPage from './pages/FinancialReportsPage';
+import ImportDataPage from './pages/ImportDataPage';
 import SettingsPage from './pages/SettingsPage';
 import TenantDashboardPage from './pages/tenant/TenantDashboardPage';
 import TenantRoomPage from './pages/tenant/TenantRoomPage';
@@ -50,6 +51,7 @@ export default function App() {
         <Route path="/payments" element={<PaymentsPage />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/financial-reports" element={<FinancialReportsPage />} />
+        <Route path="/import" element={<ImportDataPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
       </Route>
