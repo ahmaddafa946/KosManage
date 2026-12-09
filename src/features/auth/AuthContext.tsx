@@ -8,6 +8,7 @@ export interface SignUpParams {
   fullName: string;
   email: string;
   password: string;
+  accountType?: UserRole;
 }
 
 export interface SignUpResult {
