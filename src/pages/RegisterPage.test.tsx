@@ -63,7 +63,7 @@ describe('RegisterPage', () => {
     expect(mockSignUp).not.toHaveBeenCalled();
   });
 
-  it('registrasi valid memanggil signUp tanpa field role dan mengarahkan ke /dashboard saat sesi langsung aktif', async () => {
+  it('registrasi Owner mengirim accountType owner tanpa field role dan mengarahkan ke /dashboard saat sesi langsung aktif', async () => {
     mockSignUp.mockResolvedValueOnce({ requiresEmailVerification: false });
 
     render(
@@ -83,6 +83,7 @@ describe('RegisterPage', () => {
         fullName: 'Pak Budi',
         email: 'pakbudi@kosmanage.test',
         password: 'Rahasia123!',
+        accountType: 'owner',
       }),
     );
     expect(mockSignUp.mock.calls[0]?.[0]).not.toHaveProperty('role');
@@ -113,7 +114,7 @@ describe('RegisterPage', () => {
         accountType: 'tenant',
       }),
     );
-    expect(await screen.findByText(/Pastikan email ini sama dengan email yang sudah dicatat pemilik kos/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Setelah verifikasi dan login, KosManage akan menghubungkan akun dengan data penghuni berdasarkan email/i)).toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
