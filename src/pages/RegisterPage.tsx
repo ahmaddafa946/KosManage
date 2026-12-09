@@ -21,7 +21,8 @@ export default function RegisterPage() {
   const { user, profile, loading, signUp } = useAuth();
   const navigate = useNavigate();
 
-  const [accountType, setAccountType] = useState<'owner' | 'tenant'>('owner');\n  const [fullName, setFullName] = useState('');
+  const [accountType, setAccountType] = useState<'owner' | 'tenant'>('owner');
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
