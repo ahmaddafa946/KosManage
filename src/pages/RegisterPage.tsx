@@ -21,7 +21,7 @@ export default function RegisterPage() {
   const { user, profile, loading, signUp } = useAuth();
   const navigate = useNavigate();
 
-  const [fullName, setFullName] = useState('');
+  const [accountType, setAccountType] = useState<'owner' | 'tenant'>('owner');\n  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -67,12 +67,13 @@ export default function RegisterPage() {
         fullName: parsed.data.fullName,
         email: parsed.data.email,
         password: parsed.data.password,
+        accountType,
       });
 
       if (result.requiresEmailVerification) {
         setVerificationSent(true);
       } else {
-        navigate('/dashboard', { replace: true });
+        navigate(accountType === 'tenant' ? '/tenant' : '/dashboard', { replace: true });
       }
     } catch (err) {
       setFormError(mapSupabaseError(err));
@@ -115,14 +116,18 @@ export default function RegisterPage() {
             </div>
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary/80">KosManage</p>
-              <p className="text-xs text-muted-foreground">Pendaftaran Pemilik Kos</p>
+              <p className="text-xs text-muted-foreground">Pendaftaran akun KosManage</p>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <CardTitle className="text-2xl tracking-tight sm:text-[1.65rem]">Buat akun Owner</CardTitle>
+            <CardTitle className="text-2xl tracking-tight sm:text-[1.65rem]">
+              {accountType === 'owner' ? 'Buat akun Owner' : 'Buat akun Penghuni'}
+            </CardTitle>
             <CardDescription className="text-sm leading-6">
-              Daftarkan akun pemilik kos untuk mulai mengatur properti, kamar, penghuni, dan pembayaran.
+              {accountType === 'owner'
+                ? 'Daftarkan akun pemilik kos untuk mengelola properti, kamar, penghuni, dan pembayaran.'
+                : 'Buat akun untuk mengakses informasi kamar, tagihan, dan laporan kos Anda.'}
             </CardDescription>
           </div>
         </CardHeader>
@@ -135,7 +140,10 @@ export default function RegisterPage() {
                 <div className="space-y-1">
                   <p className="font-semibold">Pendaftaran berhasil!</p>
                   <p className="leading-relaxed">
-                    Silakan periksa kotak masuk email <strong>{email}</strong> dan klik tautan verifikasi sebelum masuk ke dashboard.
+                    Silakan periksa kotak masuk email <strong>{email}</strong> dan klik tautan verifikasi sebelum masuk.
+                    {accountType === 'tenant'
+                      ? ' Setelah verifikasi dan login, KosManage akan menghubungkan akun dengan data penghuni berdasarkan email.'
+                      : ' Setelah verifikasi, Anda dapat masuk ke dashboard pemilik kos.'}
                   </p>
                 </div>
               </div>
@@ -146,6 +154,37 @@ export default function RegisterPage() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+              <div className="space-y-2">
+                <Label>Daftar sebagai</Label>
+                <div className="grid grid-cols-2 gap-2" role="group" aria-label="Jenis akun">
+                  <Button
+                    type="button"
+                    variant={accountType === 'owner' ? 'default' : 'outline'}
+                    className="h-10 rounded-xl"
+                    aria-pressed={accountType === 'owner'}
+                    onClick={() => setAccountType('owner')}
+                    disabled={busy}
+                  >
+                    Pemilik Kos
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={accountType === 'tenant' ? 'default' : 'outline'}
+                    className="h-10 rounded-xl"
+                    aria-pressed={accountType === 'tenant'}
+                    onClick={() => setAccountType('tenant')}
+                    disabled={busy}
+                  >
+                    Penghuni Kos
+                  </Button>
+                </div>
+                {accountType === 'tenant' && (
+                  <p className="rounded-xl border border-primary/15 bg-primary/5 px-3 py-2 text-xs leading-5 text-muted-foreground">
+                    Pastikan email ini sama dengan email yang sudah dicatat pemilik kos pada data penghuni aktif.
+                    Akun akan dihubungkan setelah email diverifikasi.
+                  </p>
+                )}
+              </div>
               <div className="space-y-1.5">
                 <Label htmlFor="fullName">Nama Lengkap</Label>
                 <Input
@@ -219,7 +258,7 @@ export default function RegisterPage() {
 
               <Button type="submit" className="h-11 w-full rounded-xl text-[0.95rem]" disabled={busy}>
                 <UserPlus className="h-4 w-4" aria-hidden="true" />
-                {busy ? 'Memproses pendaftaran...' : 'Daftar Akun Owner'}
+                {busy ? 'Memproses pendaftaran...' : accountType === 'owner' ? 'Daftar Akun Owner' : 'Daftar Akun Penghuni'}
               </Button>
 
               <p className="text-center text-sm text-muted-foreground">
@@ -231,7 +270,11 @@ export default function RegisterPage() {
 
               <div className="flex items-start gap-2 rounded-xl border border-white/60 bg-white/35 px-3 py-2.5 text-xs leading-5 text-muted-foreground backdrop-blur-xl dark:border-white/10 dark:bg-white/5">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                <span>Akun pemilik kos diprovisi secara aman melalui autentikasi Supabase.</span>
+                <span>
+                  {accountType === 'owner'
+                    ? 'Akun pemilik kos diprovisi melalui autentikasi Supabase.'
+                    : 'Akun penghuni hanya dapat terhubung ke data penghuni aktif dengan email terverifikasi; pendaftaran tidak memberi akses ke properti lain.'}
+                </span>
               </div>
             </form>
           )}
