@@ -89,6 +89,34 @@ describe('RegisterPage', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/dashboard', { replace: true });
   });
 
+  it('mengizinkan tenant mendaftar memakai email yang sudah dicatat oleh pemilik', async () => {
+    mockSignUp.mockResolvedValueOnce({ requiresEmailVerification: true });
+
+    render(
+      <MemoryRouter>
+        <RegisterPage />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Penghuni Kos/i }));
+    fireEvent.change(screen.getByLabelText(/Nama Lengkap/i), { target: { value: 'Tenant Uji' } });
+    fireEvent.change(screen.getByLabelText(/^Email$/i), { target: { value: 'tenant.uji@example.test' } });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'Rahasia123!' } });
+    fireEvent.change(screen.getByLabelText(/Konfirmasi Password/i), { target: { value: 'Rahasia123!' } });
+    fireEvent.click(screen.getByRole('button', { name: /Daftar Akun Penghuni/i }));
+
+    await waitFor(() =>
+      expect(mockSignUp).toHaveBeenCalledWith({
+        fullName: 'Tenant Uji',
+        email: 'tenant.uji@example.test',
+        password: 'Rahasia123!',
+        accountType: 'tenant',
+      }),
+    );
+    expect(await screen.findByText(/Pastikan email ini sama dengan email yang sudah dicatat pemilik kos/i)).toBeInTheDocument();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   it('menampilkan instruksi verifikasi email dalam Bahasa Indonesia ketika verifikasi email aktif', async () => {
     mockSignUp.mockResolvedValueOnce({ requiresEmailVerification: true });
 
