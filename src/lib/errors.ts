@@ -8,6 +8,7 @@ export function mapSupabaseError(error: unknown): string {
   const code = (error as PostgrestError)?.code ?? (error as { code?: string })?.code;
 
   if (/invalid login|invalid.*credentials|email.*password.*salah/i.test(msg)) return 'Email atau password salah.';
+  if (/akun penghuni belum dapat dihubungkan|akun penghuni belum berhasil diaktifkan/i.test(msg)) return msg;
   if (/PROPERTY_ACCESS_DENIED|AUTHENTICATION_REQUIRED/i.test(msg)) {
     return 'Anda tidak memiliki akses ke properti ini.';
   }
