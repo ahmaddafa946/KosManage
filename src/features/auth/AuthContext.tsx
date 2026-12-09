@@ -77,13 +77,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile((data as Profile | null) ?? null);
   }
 
+  async function finishTenantRegistration(signedUser: User): Promise<Profile | null> {
+    if (signedUser.user_metadata?.account_type !== 'tenant') {
+      return loadProfile(signedUser.id);
+    }
+
+    const { error } = await supabase.functions.invoke('tenant-account-claim', { body: {} });
+    if (error) {
+      await supabase.auth.signOut();
+      setSession(null);
+      setUser(null);
+      setProfile(null);
+      throw new Error(
+        'Akun penghuni belum dapat dihubungkan. Pastikan pemilik kos sudah mencatat email ini pada data penghuni aktif dan verifikasi email telah selesai.',
+      );
+    }
+
+    const loaded = await loadProfile(signedUser.id);
+    if (loaded?.role !== 'tenant') {
+      await supabase.auth.signOut();
+      setSession(null);
+      setUser(null);
+      setProfile(null);
+      throw new Error('Akun penghuni belum berhasil diaktifkan. Hubungi pemilik kos.');
+    }
+    return loaded;
+  }
+
   async function signIn(email: string, password: string): Promise<UserRole> {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
     const signedUser = data.user ?? data.session?.user ?? null;
     setSession(data.session);
     setUser(signedUser);
-    const loaded = await loadProfile(signedUser?.id);
+    const loaded = signedUser
+      ? await finishTenantRegistration(signedUser)
+      : await loadProfile(undefined);
     return resolveRole(loaded);
   }
 
@@ -98,15 +127,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
   }
 
-  async function signUp({ fullName, email, password }: SignUpParams): Promise<SignUpResult> {
-    // SECURITY: Never send `role` in user_metadata. Database trigger `public.handle_new_user()`
-    // deterministically provisions `public.profiles` with role = 'owner'.
+  async function signUp({
+    fullName,
+    email,
+    password,
+    accountType = 'owner',
+  }: SignUpParams): Promise<SignUpResult> {
+    // SECURITY: The client never submits a role value. The database trigger
+    // maps only the restrictive account_type intent to owner/tenant; tenant
+    // access remains unavailable until the verified email is linked server-side.
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: {
         data: {
           full_name: fullName.trim(),
+          account_type: accountType,
         },
       },
     });
@@ -121,7 +157,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const signedUser = data.user ?? data.session.user ?? null;
       setSession(data.session);
       setUser(signedUser);
-      await loadProfile(signedUser?.id);
+      if (signedUser) {
+        await finishTenantRegistration(signedUser);
+      } else {
+        await loadProfile(undefined);
+      }
       return { requiresEmailVerification: false };
     }
 
