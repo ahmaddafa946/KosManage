@@ -8,7 +8,7 @@ Modern desktop application for small-to-medium boarding house (kos) management.
 
 ## Features
 
-- Authentication (email/password via Supabase Auth)
+- Authentication (email/password and Google OAuth via Supabase Auth)
 - Dashboard (occupancy, income, arrears)
 - Room management
 - Tenant management

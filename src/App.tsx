@@ -18,9 +18,12 @@ import TenantPaymentsPage from './pages/tenant/TenantPaymentsPage';
 import TenantReportsPage from './pages/tenant/TenantReportsPage';
 import TenantHistoryPage from './pages/tenant/TenantHistoryPage';
 import TenantProfilePage from './pages/tenant/TenantProfilePage';
+import NotificationsPage from './pages/NotificationsPage';
+import { NotificationProvider } from './features/notifications/NotificationProvider';
 
 export default function App() {
   return (
+    <NotificationProvider>
     <Routes>
       <Route
         path="/"
@@ -48,6 +51,7 @@ export default function App() {
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/financial-reports" element={<FinancialReportsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
       </Route>
       <Route
         path="/tenant"
@@ -65,8 +69,10 @@ export default function App() {
         <Route path="reports" element={<TenantReportsPage />} />
         <Route path="history" element={<TenantHistoryPage />} />
         <Route path="profile" element={<TenantProfilePage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </NotificationProvider>
   );
 }
