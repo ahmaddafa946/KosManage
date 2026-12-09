@@ -36,13 +36,6 @@ export default function LoginPage() {
     }
   }
 
-  function handleUseDemoAccount() {
-    setEmail('owner@kosmanage.dev');
-    setPassword('KosManage!dev1');
-    setFieldErrors({});
-    setFormError(null);
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
@@ -165,21 +158,8 @@ export default function LoginPage() {
               Lanjutkan dengan Google
             </Button>
 
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10 w-full rounded-xl"
-              onClick={handleUseDemoAccount}
-              disabled={busy}
-            >
-              Gunakan Akun Demo
-            </Button>
-            <p className="text-center text-xs text-muted-foreground">
-              Menggunakan akun demo: owner@kosmanage.dev
-            </p>
-
             <p className="text-center text-sm text-muted-foreground">
-              Belum memiliki akun?{' '}
+              Belum memiliki akun? Daftar sebagai Pemilik atau Penghuni.{' '}
               <Link to="/register" className="font-semibold text-primary hover:underline">
                 Daftar sekarang
               </Link>
