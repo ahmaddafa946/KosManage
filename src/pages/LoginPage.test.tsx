@@ -42,17 +42,16 @@ describe('LoginPage', () => {
     await waitFor(() => expect(mockSignInWithGoogle).toHaveBeenCalledTimes(1));
   });
 
-  it('mengisi kredensial akun demo tanpa input manual', () => {
+  it('tidak menampilkan tombol atau petunjuk akun demo pada halaman login', () => {
     render(
       <MemoryRouter>
         <LoginPage />
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /akun demo/i }));
-
-    expect(screen.getByLabelText('Email')).toHaveValue('owner@kosmanage.dev');
-    expect(screen.getByLabelText('Password')).toHaveValue('KosManage!dev1');
+    expect(screen.queryByRole('button', { name: /akun demo/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/owner@kosmanage\.dev/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /daftar sekarang/i })).toBeInTheDocument();
   });
 
   it('mengarahkan Owner ke /dashboard dan Tenant ke /tenant setelah login berhasil', async () => {
