@@ -2,7 +2,7 @@
 
 Modern desktop application for small-to-medium boarding house (kos) management.
 
-> **Release status:** v2.0.0 application implementation complete. Unit/component tests and production web build pass; Tauri desktop binary verification remains host-dependent on Rust/Cargo.
+ > **Platform direction:** Owner uses KosManage Web and Mobile; tenants use the responsive web portal without requiring a mobile app. Tenant PWA installation is optional.
 
 <!-- Screenshot: add a current app screenshot when visual assets are prepared. -->
 
@@ -14,14 +14,18 @@ Modern desktop application for small-to-medium boarding house (kos) management.
 - Tenant management
 - Payment tracking with computed statuses
 - Operational and financial reports
+- Owner portal: full kos management on desktop and mobile browsers
 - Tenant portal: dashboard, room, payments, maintenance reports, history, profile
+- Optional tenant PWA installation; browser access remains fully supported
 
 ## Architecture overview
 
 ```text
-React + TypeScript  →  Supabase (Auth + PostgreSQL + Storage + RLS)
+Responsive React + TypeScript Web (Owner + Tenant) → Supabase (Auth + PostgreSQL + Storage + RLS)
                  │
-                 └→ Tauri (Rust) thin desktop shell
+                 └→ Tauri (Rust) optional thin desktop shell
+
+Owner Flutter Mobile ────────────────────────────────┘
 ```
 
 Details: [ARCHITECTURE.md](ARCHITECTURE.md)
@@ -30,7 +34,9 @@ Details: [ARCHITECTURE.md](ARCHITECTURE.md)
 
 | Layer | Technology |
 |-------|------------|
-| Desktop | Tauri 2 |
+| Web | React, TypeScript, Vite (responsive Owner + Tenant portals) |
+| Mobile | Flutter Owner app (existing) |
+| Desktop shell | Tauri 2 (optional) |
 | Frontend | React, TypeScript, Vite |
 | Styling / UI | Tailwind CSS, shadcn/ui, Lucide |
 | Backend data | Supabase PostgreSQL + Auth |
@@ -71,7 +77,8 @@ cp .env.example .env
 
 3. Fill `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (never commit real secrets).
 4. Apply database migrations (Supabase CLI), e.g. `supabase db reset` when configured.
-5. Install dependencies with `npm ci`, then run `npm run tauri dev` for the desktop shell (Rust/Cargo required).
+5. Install dependencies with `npm ci`, then run `npm run dev` for the responsive web portal.
+6. Optional desktop shell: `npm run tauri dev` (Rust/Cargo required).
 
 ### Demo seed (local)
 
@@ -104,6 +111,10 @@ Documented in [DEVELOPMENT.md](DEVELOPMENT.md). App scripts become available aft
 ├── src/                # React application
 └── src-tauri/          # Tauri/Rust thin desktop shell
 ```
+
+## Tenant access
+
+Tenants use the responsive web portal from a link shared by the owner (for example, through WhatsApp). They do not need to install the mobile app. The browser may offer an optional PWA install prompt; dismissing it does not block access. The service worker caches only the static app shell/assets and must never cache authenticated Supabase API data.
 
 ## Database
 

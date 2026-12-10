@@ -2,17 +2,19 @@
 
 ## Overview
 
-KosManage is a desktop application with a thin native shell and a cloud-backed data plane:
+KosManage is a responsive web platform for Owner and Tenant, paired with the existing Owner Flutter mobile app. A thin Tauri shell is optional. All clients share one cloud-backed data plane:
 
 ```text
                     KOSMANAGE
                         │
             ┌───────────┴───────────┐
             │                       │
-         React                    Tauri
-       TypeScript                  Rust
-            │                       │
-            └───────────┬───────────┘
+  Owner Web + Tenant Web      Owner Flutter Mobile
+      React / TS                     Flutter
+            │                           │
+            └───────────┬───────────────┘
+                        │
+                  Tauri optional
                         │
                         ▼
                     Supabase
@@ -100,7 +102,7 @@ Client-side router (React Router) with:
 - Public: `/login`
 - Protected app shell: `/`, `/rooms`, `/tenants`, `/payments`, `/reports`, `/settings`
 
-## Tauri / Rust architecture (planned)
+## Tauri / Rust architecture (optional)
 
 ```text
 src-tauri/
@@ -162,6 +164,14 @@ auth.uid()
 - Vitest + RTL for UI/utils
 - `cargo test` for Rust units
 - Critical flows documented in `TESTING.md`
+
+## Web / PWA caching boundary
+
+- Owner and Tenant portals are responsive web routes in the same React app.
+- Tenant PWA install is optional and only surfaced to authenticated tenant users when the browser provides an install event.
+- Service worker may cache static shell/assets only.
+- Never cache Supabase Auth, REST, Functions, or Storage responses; session/user-specific data must remain network-authorized under RLS.
+- A shared backend does not imply shared client cache: client data state must reset on auth identity changes.
 
 ## Explicit non-architecture (MVP)
 

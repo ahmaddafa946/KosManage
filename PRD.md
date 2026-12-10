@@ -4,7 +4,7 @@
 
 **KosManage** adalah aplikasi desktop (Windows) untuk owner/pengelola kos kecil hingga menengah agar dapat mengelola kamar, penghuni, pembayaran sewa, dashboard operasional, dan laporan sederhana dalam satu tempat.
 
-Stack target: Tauri 2, React + TypeScript + Vite, Tailwind, shadcn/ui, Supabase (Auth + PostgreSQL).
+Platform: React + TypeScript + Vite untuk Web Owner dan Tenant, aplikasi Flutter Mobile untuk Owner, Supabase (Auth + PostgreSQL + Storage + RLS). Tauri desktop shell tetap opsional.
 
 ## Problem Statement
 
@@ -37,7 +37,7 @@ Menjadi pusat informasi operasional kos yang sederhana, cepat, aman, dan mudah d
 - Booking online / kontrak digital
 - Manajemen utilitas lanjutan
 - Multi-property UI / staff role
-- Aplikasi mobile untuk penghuni
+- Aplikasi mobile native untuk penghuni (web portal menjadi kanal utama; PWA opsional)
 - AI assistant
 - Offline-first penuh
 
@@ -101,7 +101,7 @@ Prioritas UX: mudah dipelajari, minim klik, informasi penting mudah ditemukan, t
 
 ## User Journey
 
-1. Owner menginstal/menjalankan KosManage.
+1. Owner membuka KosManage Web dari browser laptop/HP atau menggunakan aplikasi mobile Owner.
 2. Login dengan email/password.
 3. (Pertama kali) property utama tersedia sebagai konteks data.
 4. Mengisi kamar → menambah penghuni → mencatat pembayaran.
@@ -207,6 +207,15 @@ Ringkasan (detail ID di `REQUIREMENTS.md`):
 ```text
 AUTH → DASHBOARD → ROOMS → TENANTS → PAYMENTS → REPORTS
 ```
+
+## Platform strategy (approved)
+
+- Owner: dapat menggunakan Web dan aplikasi Mobile.
+- Tenant: menggunakan portal Web responsif; tidak diwajibkan mengunduh aplikasi.
+- Tenant PWA: instalasi ke home screen bersifat opsional, tidak mengunci akses browser.
+- Web Owner dan Tenant berbagi Supabase backend yang sama dengan aplikasi Mobile Owner.
+- Service worker hanya meng-cache static app shell/assets. Auth, REST, Storage, dan Edge Function responses Supabase tidak boleh masuk cache.
+- Akses tenant tetap dilindungi Supabase Auth dan RLS; link undangan bukan pengganti autentikasi.
 
 ## Future Scope
 

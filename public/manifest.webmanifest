@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "KosManage",
+  "short_name": "KosManage",
+  "description": "Kelola kos dan akses informasi sewa dalam satu tempat.",
+  "lang": "id-ID",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "/icons/kosmanage.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
